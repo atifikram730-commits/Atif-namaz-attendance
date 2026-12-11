@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#075b48">
+  <title>عاطف نماز حاضری</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-mark">☾</div>
+    <div>
+      <h1>عاطف نماز حاضری</h1>
+      <p id="mosqueHeader">مسجد کا نام درج کریں</p>
+    </div>
+    <span class="demo-tag">ابتدائی نمونہ</span>
+  </header>
+
+  <main>
+    <section class="notice">
+      <strong>اہم وضاحت:</strong>
+      یہ ابتدائی نمونہ ہے۔ اس میں درج معلومات اسی براؤزر/موبائل میں محفوظ ہوتی ہیں۔
+      حقیقی OTP، محفوظ آن لائن ڈیٹابیس، والدین کے موبائل پر ہم وقت ریکارڈ اور حقیقی اطلاعات
+      فعال کرنے سے پہلے سرور اور تصدیق کا نظام جوڑنا ضروری ہے۔
+    </section>
+
+    <nav class="tabs" aria-label="مرکزی مینو">
+      <button class="tab active" data-view="home">ڈیش بورڈ</button>
+      <button class="tab" data-view="students">طلبہ</button>
+      <button class="tab" data-view="attendance">حاضری</button>
+      <button class="tab" data-view="reports">رپورٹس</button>
+      <button class="tab" data-view="settings">ترتیبات</button>
+    </nav>
+
+    <section id="home" class="view active">
+      <div class="section-heading"><div><h2>آج کا خلاصہ</h2><p>اپنی مسجد کی حاضری کا جائزہ</p></div></div>
+      <div class="stats">
+        <article class="stat"><span>کل طلبہ</span><b id="totalStudents">0</b></article>
+        <article class="stat"><span>آج حاضر</span><b id="presentToday">0</b></article>
+        <article class="stat"><span>آج غیر حاضر</span><b id="absentToday">0</b></article>
+        <article class="stat"><span>مسجد کی حد</span><b>50</b></article>
+      </div>
+      <div class="panel">
+        <h3>پانچ وقت کی نماز</h3>
+        <div class="prayer-grid">
+          <div>فجر <small>فجر</small></div><div>ظہر <small>ظہر</small></div>
+          <div>عصر <small>عصر</small></div><div>مغرب <small>مغرب</small></div>
+          <div>عشاء <small>عشاء</small></div>
+        </div>
+        <p class="muted">حاضری کے صفحے سے ہر نماز کا ریکارڈ درج کریں۔</p>
+      </div>
+    </section>
+
+    <section id="students" class="view">
+      <div class="section-heading"><div><h2>طلبہ کا اندراج</h2><p>ہر مسجد میں زیادہ سے زیادہ 50 طلبہ</p></div></div>
+      <form id="studentForm" class="panel form-grid">
+        <label>بچے کا پورا نام<input id="studentName" required maxlength="80" placeholder="مثلاً محمد فیض آصف"></label>
+        <label>والد کا نام<input id="fatherName" maxlength="80" placeholder="والد کا نام"></label>
+        <label>سرپرست کا موبائل نمبر<input id="parentPhone" inputmode="tel" maxlength="16" placeholder="صرف رابطے کے لیے"></label>
+        <button class="primary" type="submit">طالب علم شامل کریں اور QR بنائیں</button>
+      </form>
+      <div class="list-heading"><h3>درج شدہ طلبہ</h3><span id="studentCount">0 / 50</span></div>
+      <div id="studentList" class="student-list"></div>
+    </section>
+
+    <section id="attendance" class="view">
+      <div class="section-heading"><div><h2>نماز کی حاضری</h2><p>تاریخ اور نماز منتخب کریں</p></div></div>
+      <div class="panel controls">
+        <label>تاریخ<input type="date" id="attendanceDate"></label>
+        <label>نماز<select id="prayerSelect">
+          <option value="فجر">فجر</option><option value="ظہر">ظہر</option>
+          <option value="عصر">عصر</option><option value="مغرب">مغرب</option>
+          <option value="عشاء">عشاء</option>
+        </select></label>
+      </div>
+      <div id="attendanceList" class="attendance-list"></div>
+      <button id="saveAttendance" class="primary full">حاضری محفوظ کریں</button>
+    </section>
+
+    <section id="reports" class="view">
+      <div class="section-heading"><div><h2>حاضری کی رپورٹس</h2><p>منتخب طالب علم کا ریکارڈ</p></div></div>
+      <div class="panel controls">
+        <label>طالب علم<select id="reportStudent"><option value="">طالب علم منتخب کریں</option></select></label>
+        <label>مہینہ<input type="month" id="reportMonth"></label>
+      </div>
+      <div id="reportResult" class="panel muted">رپورٹ دیکھنے کے لیے طالب علم اور مہینہ منتخب کریں۔</div>
+    </section>
+
+    <section id="settings" class="view">
+      <div class="section-heading"><div><h2>ترتیبات</h2><p>مسجد کی بنیادی معلومات</p></div></div>
+      <form id="settingsForm" class="panel form-grid">
+        <label>مسجد کا نام<input id="mosqueName" required placeholder="مسجد کا نام"></label>
+        <button class="primary" type="submit">محفوظ کریں</button>
+      </form>
+      <div class="panel">
+        <h3>اہم حفاظتی اصول</h3>
+        <ul class="safety-list">
+          <li>QR میں بچے کا نام، والد کا نام یا فون نمبر شامل نہیں ہوگا۔</li>
+          <li>QR صرف بے ترتیب شناختی لنک رکھے گا؛ اصل ریکارڈ محفوظ سرور پر ہونا چاہیے۔</li>
+          <li>ایک بچے کے ساتھ ایک وقت میں ایک سرپرست نمبر منسلک ہوگا۔ نمبر تبدیل کرنے کا اختیار استاد کے پاس ہوگا۔</li>
+          <li>والدین صرف اپنے بچے کی رپورٹ دیکھیں گے؛ حاضری تبدیل نہیں کر سکیں گے۔</li>
+          <li>مرکزی منتظم کو تمام مساجد کی نگرانی کا اختیار نہیں دیا جائے گا۔</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>ڈیٹا</h3>
+        <button id="exportData" class="secondary" type="button">مقامی ریکارڈ برآمد کریں</button>
+        <button id="clearData" class="danger" type="button">اس نمونے کا تمام مقامی ڈیٹا حذف کریں</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="qrDialog">
+    <div class="dialog-head"><h2>طالب علم کا QR کوڈ</h2><button id="closeQr" aria-label="بند کریں">✕</button></div>
+    <div id="qrCard" class="qr-card">
+      <div class="qr-brand">☾ عاطف نماز حاضری</div>
+      <div id="qrCanvas" class="qr-canvas"></div>
+      <h3 id="qrStudentName"></h3>
+      <p id="qrSerial"></p>
+      <p id="qrMosque"></p>
+    </div>
+    <p class="muted small">یہ نمونہ QR ایک مقامی شناختی کوڈ بناتا ہے۔ حقیقی والدین لنک کے لیے محفوظ سرور سے تصدیق شدہ لنک درکار ہوگا۔</p>
+    <button id="printQr" class="primary full">QR کارڈ پرنٹ کریں</button>
+  </dialog>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
