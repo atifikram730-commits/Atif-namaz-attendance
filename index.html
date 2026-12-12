@@ -15,7 +15,7 @@
       <h1>عاطف نماز حاضری</h1>
       <p id="mosqueHeader">مسجد کا نام درج کریں</p>
     </div>
-    <span class="demo-tag">ابتدائی نمونہ</span>
+    <span class="demo-tag">نسخہ نمبر 2 — ابتدائی نمونہ</span>
   </header>
 
   <main>
@@ -31,7 +31,10 @@
       <button class="tab" data-view="students">طلبہ</button>
       <button class="tab" data-view="attendance">حاضری</button>
       <button class="tab" data-view="reports">رپورٹس</button>
+      <button class="tab" data-view="messages">پیغامات</button>
+      <button class="tab" data-view="accounts">لاگ اِن</button>
       <button class="tab" data-view="settings">ترتیبات</button>
+      <button class="tab" data-view="feedback">رائے / فیڈبیک</button>
     </nav>
 
     <section id="home" class="view active">
@@ -69,11 +72,27 @@
       <div class="section-heading"><div><h2>نماز کی حاضری</h2><p>تاریخ اور نماز منتخب کریں</p></div></div>
       <div class="panel controls">
         <label>تاریخ<input type="date" id="attendanceDate"></label>
-        <label>نماز<select id="prayerSelect">
+        <label>نماز منتخب کریں<select id="prayerSelect">
           <option value="فجر">فجر</option><option value="ظہر">ظہر</option>
           <option value="عصر">عصر</option><option value="مغرب">مغرب</option>
           <option value="عشاء">عشاء</option>
         </select></label>
+      </div>
+      <div class="panel scanner-panel">
+        <h3>کیو آر اسکینر سے حاضری</h3>
+        <p class="muted">اوپر نماز ایک بار منتخب کریں، پھر بچوں کے کیو آر کوڈ ایک کے بعد ایک اسکین کریں۔</p>
+        <video id="cameraPreview" playsinline></video>
+        <div class="button-row"><button id="startScan" class="primary" type="button">کیمرہ شروع کریں</button><button id="stopScan" class="secondary" type="button" disabled>اسکین روکیں</button></div>
+        <p id="scanStatus" class="scan-status" aria-live="polite">کیمرہ شروع کرنے کے لیے بٹن دبائیں۔</p>
+        <div class="divider-line"></div>
+        <h3>کیو آر یا ویب لنک اسکین / درج کریں</h3>
+        <p class="muted">اسکین ہونے والا ویب لنک یہاں دکھائی دے گا۔ چاہیں تو لنک خود بھی لکھ سکتے ہیں۔</p>
+        <input id="manualLink" type="url" inputmode="url" placeholder="https://example.com">
+        <button id="openLink" class="secondary" type="button">ویب لنک کھولیں</button>
+      </div>
+      <div class="panel search-panel">
+        <label>نام لکھ کر طالب علم تلاش کریں<input id="attendanceSearch" type="search" placeholder="بچے کا نام لکھیں"></label>
+        <p class="muted">کیو آر نہ ہو تو فہرست میں سے ہاتھ سے حاضری لگائیں۔</p>
       </div>
       <div id="attendanceList" class="attendance-list"></div>
       <button id="saveAttendance" class="primary full">حاضری محفوظ کریں</button>
@@ -88,18 +107,72 @@
       <div id="reportResult" class="panel muted">رپورٹ دیکھنے کے لیے طالب علم اور مہینہ منتخب کریں۔</div>
     </section>
 
+    <section id="accounts" class="view">
+      <div class="section-heading"><div><h2>مسجد اور والدین کا لاگ اِن</h2><p>لاگ اِن اسکرین کا پیشگی نمونہ</p></div></div>
+      <div class="panel form-grid">
+        <h3>مسجد / استاد کا لاگ اِن</h3>
+        <label>مسجد کا رجسٹرڈ موبائل نمبر<input id="mosqueLoginPhone" inputmode="tel" placeholder="موبائل نمبر"></label>
+        <button id="mosqueLoginDemo" class="primary" type="button">OTP حاصل کریں — نمونہ</button>
+        <p class="muted">ہر مسجد کا اپنا اکاؤنٹ اور اپنا ڈیٹا ہوگا۔ حقیقی OTP اور لاگ اِن Firebase کے بعد فعال ہوں گے۔</p>
+      </div>
+      <div class="panel form-grid">
+        <h3>والدین / سرپرست کا لاگ اِن</h3>
+        <label>سرپرست کا موبائل نمبر<input id="parentLoginPhone" inputmode="tel" placeholder="سرپرست کا موبائل نمبر"></label>
+        <button id="parentLoginDemo" class="secondary" type="button">OTP حاصل کریں — نمونہ</button>
+        <p class="muted">ایک ہی موبائل نمبر سے دو، تین، چار یا مزید منسلک بچوں کی الگ الگ رپورٹس دیکھی جا سکیں گی۔ والدین کو حاضری بدلنے کا اختیار نہیں ہوگا۔</p>
+        <h3>منسلک بچوں کی رپورٹ کا نمونہ</h3>
+        <div id="parentChildrenPreview" class="student-list"></div>
+      </div>
+      <div class="panel">
+        <h3>استاد کی تبدیلی</h3>
+        <p class="muted">نئے استاد کو اسی مسجد کے اکاؤنٹ میں اجازت دی جائے گی۔ مسجد کا سابقہ ریکارڈ برقرار رہے گا؛ یہ عمل Firebase کے محفوظ اختیارات سے ہوگا۔</p>
+      </div>
+    </section>
+
+    <section id="messages" class="view">
+      <div class="section-heading"><div><h2>والدین کے پیغامات</h2><p>والدین کی اطلاع اور پیغام کا نمونہ</p></div></div>
+      <div class="panel form-grid">
+        <label>بچے کا نام<select id="messageStudent"><option value="">طالب علم منتخب کریں</option></select></label>
+        <label>پیغام کی قسم<select id="messageType"><option>چھٹی / غیر حاضری کی اطلاع</option><option>گھر میں نماز ادا کرنے کی اطلاع</option><option>دوسری مسجد میں نماز ادا کرنے کی اطلاع</option><option>عام پیغام</option></select></label>
+        <label>تفصیل<textarea id="messageText" rows="3" placeholder="اپنا پیغام لکھیں"></textarea></label>
+        <button id="sendDemoMessage" class="primary" type="button">نمونہ پیغام محفوظ کریں</button>
+        <p class="muted">یہ صرف اس موبائل پر پیغام کا نمونہ ہے۔ حقیقی والدین کے پیغامات Firebase کے بعد منسلک ہوں گے۔</p>
+      </div>
+      <div class="list-heading"><h3>موصولہ پیغامات</h3></div><div id="messageList" class="student-list"></div>
+    </section>
+
+    <section id="feedback" class="view">
+      <div class="section-heading"><div><h2>رائے / فیڈبیک</h2><p>ایپ کی غلطی، کمی یا بہتری کا مشورہ بھیجیں</p></div></div>
+      <form id="feedbackForm" class="panel form-grid">
+        <label>موضوع<select id="feedbackType"><option>ایپ میں خرابی</option><option>نیا مشورہ</option><option>استعمال میں مشکل</option><option>دوسری بات</option></select></label>
+        <label>اپنی رائے لکھیں<textarea id="feedbackText" rows="4" required maxlength="1000" placeholder="یہاں اپنی رائے یا مسئلہ لکھیں"></textarea></label>
+        <button class="primary" type="submit">رائے محفوظ کریں</button>
+        <p class="muted">شناخت یا موبائل نمبر لکھنا ضروری نہیں۔ اس نمونے میں رائے صرف اسی موبائل میں محفوظ ہوگی؛ آن لائن بھیجنے کا نظام Firebase کے بعد بنایا جائے گا۔</p>
+      </form>
+      <div class="list-heading"><h3>محفوظ شدہ آراء</h3></div>
+      <div id="feedbackList" class="student-list"></div>
+    </section>
+
     <section id="settings" class="view">
       <div class="section-heading"><div><h2>ترتیبات</h2><p>مسجد کی بنیادی معلومات</p></div></div>
       <form id="settingsForm" class="panel form-grid">
         <label>مسجد کا نام<input id="mosqueName" required placeholder="مسجد کا نام"></label>
         <button class="primary" type="submit">محفوظ کریں</button>
       </form>
+      <div class="panel form-grid">
+        <h3>مسجد اور استاد کا انتظام</h3>
+        <label>مسجد کا رابطہ موبائل نمبر<input id="mosquePhone" inputmode="tel" placeholder="مسجد کا موبائل نمبر"></label>
+        <label>موجودہ استاد کا نام<input id="teacherName" placeholder="استاد کا نام"></label>
+        <label>نئے استاد کا نام (تبدیلی کے وقت)<input id="nextTeacherName" placeholder="نئے استاد کا نام"></label>
+        <button id="saveTeacherDemo" class="secondary" type="button">نمونہ معلومات محفوظ کریں</button>
+        <p class="muted">اصل الگ مسجد لاگ اِن، استاد کی تبدیلی اور اسی مسجد کا پرانا ریکارڈ برقرار رکھنا سرور کی اجازتوں سے Firebase میں نافذ ہوگا۔ یہ خانے ابھی صرف نمونہ ہیں۔</p>
+      </div>
       <div class="panel">
         <h3>اہم حفاظتی اصول</h3>
         <ul class="safety-list">
           <li>QR میں بچے کا نام، والد کا نام یا فون نمبر شامل نہیں ہوگا۔</li>
           <li>QR صرف بے ترتیب شناختی لنک رکھے گا؛ اصل ریکارڈ محفوظ سرور پر ہونا چاہیے۔</li>
-          <li>ایک بچے کے ساتھ ایک وقت میں ایک سرپرست نمبر منسلک ہوگا۔ نمبر تبدیل کرنے کا اختیار استاد کے پاس ہوگا۔</li>
+          <li>ایک سرپرست موبائل نمبر سے اس کے متعدد بچے منسلک ہو سکیں گے۔</li>
           <li>والدین صرف اپنے بچے کی رپورٹ دیکھیں گے؛ حاضری تبدیل نہیں کر سکیں گے۔</li>
           <li>مرکزی منتظم کو تمام مساجد کی نگرانی کا اختیار نہیں دیا جائے گا۔</li>
         </ul>
