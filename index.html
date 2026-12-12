@@ -19,6 +19,7 @@
   </header>
 
   <main>
+    <section id="firebaseStatus" class="notice" aria-live="polite">Firebase سے رابطہ چیک ہو رہا ہے…</section>
     <section class="notice">
       <strong>اہم وضاحت:</strong>
       یہ ابتدائی نمونہ ہے۔ اس میں درج معلومات اسی براؤزر/موبائل میں محفوظ ہوتی ہیں۔
@@ -199,6 +200,11 @@
   </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Firebase compat SDK: initialization only; Firestore rules remain closed until secure roles are deployed. -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="firebase-init.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
