@@ -11,6 +11,7 @@
 <body>
   <header class="topbar">
     <div class="brand-mark">☾</div>
+    <img id="teacherPhotoPreview" class="teacher-avatar" alt="استاد کی تصویر" hidden>
     <div>
       <h1>عاطف نماز حاضری</h1>
       <p id="mosqueHeader">مسجد کا نام درج کریں</p>
@@ -160,6 +161,13 @@
         <label>مسجد کا نام<input id="mosqueName" required placeholder="مسجد کا نام"></label>
         <button class="primary" type="submit">محفوظ کریں</button>
       </form>
+      <div class="panel form-grid">
+        <h3>استاد کی ذاتی تصویر</h3>
+        <p class="muted">تصویر صرف اسی موبائل/براؤزر میں محفوظ ہوگی؛ کسی سرور یا Firebase پر اپ لوڈ نہیں ہوگی۔</p>
+        <img id="teacherPhotoPreviewSettings" class="teacher-photo-settings" alt="استاد کی تصویر" hidden>
+        <label>اپنی تصویر منتخب کریں<input id="teacherPhotoInput" type="file" accept="image/*"></label>
+        <button id="removeTeacherPhoto" class="secondary" type="button">اپنی تصویر ہٹائیں</button>
+      </div>
       <div class="panel form-grid">
         <h3>مسجد اور استاد کا انتظام</h3>
         <label>مسجد کا رابطہ موبائل نمبر<input id="mosquePhone" inputmode="tel" placeholder="مسجد کا موبائل نمبر"></label>
