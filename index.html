@@ -162,11 +162,18 @@
         <button class="primary" type="submit">محفوظ کریں</button>
       </form>
       <div class="panel form-grid">
-        <h3>استاد کی ذاتی تصویر</h3>
-        <p class="muted">تصویر صرف اسی موبائل/براؤزر میں محفوظ ہوگی؛ کسی سرور یا Firebase پر اپ لوڈ نہیں ہوگی۔</p>
-        <img id="teacherPhotoPreviewSettings" class="teacher-photo-settings" alt="استاد کی تصویر" hidden>
-        <label>اپنی تصویر منتخب کریں<input id="teacherPhotoInput" type="file" accept="image/*"></label>
-        <button id="removeTeacherPhoto" class="secondary" type="button">اپنی تصویر ہٹائیں</button>
+        <h3>استاد کی تصویر</h3>
+        <p class="muted">تصویر منتخب کریں، بدلیں، موبائل میں محفوظ کریں یا ہٹا دیں۔ فی الحال تصویر اسی موبائل/براؤزر میں محفوظ ہوگی؛ Firebase پر اپ لوڈ فعال نہیں۔</p>
+        <div class="teacher-photo-demo">
+          <img id="teacherPhotoPreviewSettings" class="teacher-photo-settings" alt="استاد کی تصویر" hidden>
+          <div id="teacherPhotoEmpty" class="teacher-photo-empty">استاد کی تصویر یہاں دکھائی دے گی</div>
+          <input id="teacherPhotoInput" class="visually-hidden" type="file" accept="image/*">
+          <div class="teacher-photo-actions">
+            <button id="changeTeacherPhoto" class="primary" type="button">تصویر تبدیل کریں</button>
+            <button id="removeTeacherPhoto" class="danger" type="button">تصویر ڈلیٹ کریں</button>
+            <button id="downloadTeacherPhoto" class="secondary" type="button">تصویر ڈاؤن لوڈ کریں</button>
+          </div>
+        </div>
       </div>
       <div class="panel form-grid">
         <h3>مسجد اور استاد کا انتظام</h3>
