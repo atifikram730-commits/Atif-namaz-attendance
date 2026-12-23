@@ -105,6 +105,25 @@ test("first signed-in teacher can create a mosque and its child records", async 
   }));
 });
 
+test("mosque and teacher profile must be created atomically and cannot be claimed separately", async () => {
+  const db = env.authenticatedContext("teacher-solo", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, "mosques", "orphan-mosque"), {
+    name: "Orphan Mosque",
+    ownerUid: "teacher-solo",
+    activeTeacherUid: "teacher-solo",
+    pendingTeacherPhone: null
+  }));
+
+  await assertFails(setDoc(doc(db, "teacherProfiles", "teacher-solo"), {
+    mosqueId: "orphan-mosque",
+    phoneNumber: "+919876543210",
+    createdAt: serverTimestamp()
+  }));
+});
+
 test("linked parent can read their child and attendance but cannot edit attendance", async () => {
   await seedMosqueAndChild();
   const parentDb = env.authenticatedContext("parent-1", {
