@@ -256,7 +256,7 @@ $('parentLoginDemo').onclick=async()=>{
 $('verifyParentOtp').onclick=async()=>{
   const code=$('parentOtpCode').value.trim();
   if(!parentConfirmation){parentStatus('پہلے OTP حاصل کریں۔');return}
-  if(!/^\\d{6}$/.test(code)){parentStatus('6 ہندسوں کا OTP درج کریں۔');return}
+  if(!/^\d{6}$/.test(code)){parentStatus('6 ہندسوں کا OTP درج کریں۔');return}
   $('verifyParentOtp').disabled=true;
   try{
     const result=await parentConfirmation.confirm(code);
