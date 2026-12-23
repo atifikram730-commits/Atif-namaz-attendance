@@ -160,6 +160,7 @@ async function resolveTeacherMosque(user){
     const mosqueSnap=await firestore.collection('mosques').doc(profile.mosqueId).get();
     if(!mosqueSnap.exists){teacherAuthStatus('اس استاد کی مسجد دستیاب نہیں۔ منتظم سے رابطہ کریں۔');return}
     activeMosqueId=profile.mosqueId;
+    showTransferMosqueId();
     startMosqueRecordSync(activeMosqueId);
     const data=mosqueSnap.data();
     db.mosque=data.name||'';
@@ -202,6 +203,7 @@ $('createMosqueButton').onclick=async()=>{
     });
     await batch.commit();
     activeMosqueId=mosqueRef.id;
+    showTransferMosqueId();
     startMosqueRecordSync(activeMosqueId);
     db.mosque=name;
     db.mosquePhone=user.phoneNumber;
