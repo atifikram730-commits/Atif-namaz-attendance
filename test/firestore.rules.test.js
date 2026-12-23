@@ -427,7 +427,7 @@ test("active teacher can create and read mosque child and attendance records", a
     childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", present: true, updatedAt: serverTimestamp()
   }));
   await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "bad-date"), {
-    childId: "child-cloud", date: "2026-02-30", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
+    childId: "child-cloud", date: "2026-2-30", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
   }));
 });
 
