@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function mosqueData(mosqueId) {
+      return get(/databases/$(database)/documents/mosques/$(mosqueId)).data;
+    }
+
+    function isActiveTeacher(mosqueId) {
+      return signedIn()
+        && mosqueData(mosqueId).activeTeacherUid == request.auth.uid;
+    }
+
+    function hasVerifiedPhone() {
+      return signedIn()
+        && request.auth.token.phone_number is string;
+    }
+
+    function isLinkedParent(mosqueId, childId) {
+      let child = get(
+        /databases/$(database)/documents/mosques/$(mosqueId)/children/$(childId)
+      ).data;
+      return hasVerifiedPhone()
+        && child.guardianPhones is list
+        && request.auth.token.phone_number in child.guardianPhones;
+    }
+
+    match /mosques/{mosqueId} {
+      // The first verified teacher creates the mosque record.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.activeTeacherUid == request.auth.uid
+        && request.resource.data.pendingTeacherUid == null;
+
+      allow read: if isActiveTeacher(mosqueId);
+
+      // The active teacher can edit mosque details or nominate a successor.
+      // The original ownerUid cannot be changed.
+      allow update: if isActiveTeacher(mosqueId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.activeTeacherUid == resource.data.activeTeacherUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'phone', 'teacherName', 'pendingTeacherUid',
+          'transferRequestedAt', 'updatedAt'
+        ]);
+
+      // A nominated teacher must sign in and accept the transfer.
+      // Once accepted, the previous teacher no longer matches activeTeacherUid.
+      allow update: if signedIn()
+        && resource.data.pendingTeacherUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.activeTeacherUid == request.auth.uid
+        && request.resource.data.pendingTeacherUid == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'activeTeacherUid', 'pendingTeacherUid', 'teacherName', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      match /children/{childId} {
+        allow read: if isActiveTeacher(mosqueId)
+          || isLinkedParent(mosqueId, childId);
+        allow create, update, delete: if isActiveTeacher(mosqueId);
+      }
+
+      match /attendance/{recordId} {
+        allow read: if isActiveTeacher(mosqueId)
+          || (resource.data.childId is string
+            && isLinkedParent(mosqueId, resource.data.childId));
+        allow create, update, delete: if isActiveTeacher(mosqueId);
+      }
+
+      match /messages/{messageId} {
+        allow read, update, delete: if isActiveTeacher(mosqueId);
+
+        // Parents can submit a pending message only for a child linked
+        // to the verified phone number on their Firebase Auth token.
+        allow create: if isActiveTeacher(mosqueId)
+          || (signedIn()
+            && hasVerifiedPhone()
+            && request.resource.data.childId is string
+            && isLinkedParent(mosqueId, request.resource.data.childId)
+            && request.resource.data.phoneNumber == request.auth.token.phone_number
+            && request.resource.data.status == 'pending'
+            && request.resource.data.createdAt == request.time);
+      }
+    }
+
+    // All other collections and documents remain closed by default.
+  }
+}
