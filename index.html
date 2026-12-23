@@ -162,9 +162,20 @@
           <p id="parentMessageStatus" class="muted" aria-live="polite">یہ اطلاع استاد کو زیرِ تصدیق پیغام کے طور پر ملے گی؛ حاضری خودکار طور پر تبدیل نہیں ہوگی۔</p>
         </div>
       </div>
-      <div class="panel">
-        <h3>استاد کی تبدیلی</h3>
-        <p class="muted">نئے استاد کو اسی مسجد کے اکاؤنٹ میں اجازت دی جائے گی۔ مسجد کا سابقہ ریکارڈ برقرار رہے گا؛ یہ عمل Firebase کے محفوظ اختیارات سے ہوگا۔</p>
+      <div class="panel form-grid">
+        <h3>استاد کی محفوظ تبدیلی</h3>
+        <p class="muted">موجودہ فعال استاد نئے استاد کا تصدیق شدہ موبائل نمبر درج کرکے نامزد کرے۔ نئے استاد کو مسجد کا شناختی کوڈ دے دیں۔ قبول کرنے کے لیے نئے استاد کو اپنے OTP والے اکاؤنٹ سے لاگ اِن ہونا ہوگا۔</p>
+        <label>اس مسجد کا شناختی کوڈ<input id="transferMosqueId" readonly placeholder="استاد کے لاگ اِن کے بعد دکھائی دے گا"></label>
+        <button id="copyTransferMosqueId" class="secondary" type="button">مسجد کا شناختی کوڈ کاپی کریں</button>
+        <label>نئے استاد کا نام<input id="nomineeTeacherName" maxlength="80" placeholder="نئے استاد کا نام"></label>
+        <label>نئے استاد کا تصدیق شدہ موبائل نمبر<input id="nomineeTeacherPhone" inputmode="tel" placeholder="+919876543210"></label>
+        <button id="nominateTeacherButton" class="primary" type="button">نئے استاد کو نامزد کریں</button>
+        <p id="teacherTransferStatus" class="muted" aria-live="polite">نامزدگی کے بعد موجودہ استاد کی رسائی قبولیت تک برقرار رہے گی۔</p>
+        <hr>
+        <h3>نئے استاد کے لیے</h3>
+        <label>موصولہ مسجد شناختی کوڈ<input id="acceptTransferMosqueId" autocomplete="off" placeholder="مسجد کا شناختی کوڈ درج کریں"></label>
+        <label>اپنا نام<input id="acceptTransferTeacherName" maxlength="80" placeholder="اپنا نام درج کریں"></label>
+        <button id="acceptTeacherTransferButton" class="primary" type="button">نامزدگی قبول کرکے استاد بنیں</button>
       </div>
     </section>
 
