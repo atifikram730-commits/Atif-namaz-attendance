@@ -114,9 +114,9 @@ $('acceptTeacherTransferButton').onclick=async()=>{
 };
 $('saveTeacherDemo').onclick=()=>{db.mosquePhone=$('mosquePhone').value.trim();db.teacherName=$('nextTeacherName').value.trim()||$('teacherName').value.trim();$('nextTeacherName').value='';save();alert('نمونہ معلومات اسی موبائل میں محفوظ ہو گئیں۔ حقیقی استاد کی تبدیلی Firebase میں محفوظ ہوگی۔')};
 // کیو آر اسکینر: یہ مقامی ڈیمو شناختی کوڈ پڑھتا ہے؛ محفوظ آن لائن تصدیق Firebase کے بعد ہوگی۔
-let cameraStream=null,scanTimer=null,detector=null,lastScan='';
-function stopCamera(){if(scanTimer)clearInterval(scanTimer);scanTimer=null;if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;$('cameraPreview').srcObject=null;$('startScan').disabled=false;$('stopScan').disabled=true}
-$('startScan').onclick=async()=>{if(!('BarcodeDetector'in window)){ $('scanStatus').textContent='اس براؤزر میں کیو آر اسکیننگ دستیاب نہیں۔ Chrome کے تازہ ورژن میں دوبارہ کوشش کریں۔';return}try{detector=new BarcodeDetector({formats:['qr_code']});cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('cameraPreview').srcObject=cameraStream;await $('cameraPreview').play();$('startScan').disabled=true;$('stopScan').disabled=false;$('scanStatus').textContent='کیو آر کو کیمرے کے سامنے لائیں۔ نماز منتخب رہے گی۔';scanTimer=setInterval(async()=>{try{const codes=await detector.detect($('cameraPreview'));if(!codes.length)return;const raw=codes[0].rawValue||'';if(raw===lastScan)return;lastScan=raw;handleScannedCode(raw);setTimeout(()=>{lastScan=''},1300)}catch{}},450)}catch(e){$('scanStatus').textContent='کیمرہ نہیں کھل سکا۔ براہِ کرم کیمرے کی اجازت دیں اور HTTPS ویب سائٹ استعمال کریں۔';stopCamera()}};
+let cameraStream=null,scanTimer=null,detector=null,lastScan='',cameraGeneration=0;
+function stopCamera(){cameraGeneration++;if(scanTimer)clearInterval(scanTimer);scanTimer=null;if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;$('cameraPreview').srcObject=null;$('startScan').disabled=false;$('stopScan').disabled=true}
+$('startScan').onclick=async()=>{if(!('BarcodeDetector'in window)){ $('scanStatus').textContent='اس براؤزر میں کیو آر اسکیننگ دستیاب نہیں۔ Chrome کے تازہ ورژن میں دوبارہ کوشش کریں۔';return}const generation=++cameraGeneration;$('startScan').disabled=true;try{detector=new BarcodeDetector({formats:['qr_code']});const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});if(generation!==cameraGeneration){stream.getTracks().forEach(t=>t.stop());return}cameraStream=stream;$('cameraPreview').srcObject=stream;await $('cameraPreview').play();if(generation!==cameraGeneration){stream.getTracks().forEach(t=>t.stop());return}$('stopScan').disabled=false;$('scanStatus').textContent='کیو آر کو کیمرے کے سامنے لائیں۔ نماز منتخب رہے گی۔';scanTimer=setInterval(async()=>{if(generation!==cameraGeneration)return;try{const codes=await detector.detect($('cameraPreview'));if(generation!==cameraGeneration||!codes.length)return;const raw=codes[0].rawValue||'';if(raw===lastScan)return;lastScan=raw;handleScannedCode(raw);setTimeout(()=>{lastScan=''},1300)}catch{}},450)}catch(e){if(generation===cameraGeneration){$('scanStatus').textContent='کیمرہ نہیں کھل سکا۔ براہِ کرم کیمرے کی اجازت دیں اور HTTPS ویب سائٹ استعمال کریں۔';stopCamera()}}};
 $('stopScan').onclick=stopCamera;
 async function handleScannedCode(raw){let id=null;if(raw.startsWith('ATIF-CHILD:')){const parts=raw.split(':');if(parts.length!==3||!activeMosqueId||parts[1]!==activeMosqueId){$('scanStatus').textContent='یہ QR کسی دوسری مسجد کا ہے یا مسجد لاگ اِن نہیں ہے۔';return}id=parts[2]}else if(raw.startsWith('ATIF-DEMO:')){if(activeMosqueId){$('scanStatus').textContent='نمونے والا QR آن لائن مسجد کے ریکارڈ میں استعمال نہیں ہو سکتا؛ مسجد والا نیا QR استعمال کریں۔';return}id=raw.slice('ATIF-DEMO:'.length)}if(id){const s=db.students.find(x=>x.id===id);if(!s){$('scanStatus').textContent='یہ کیو آر اس مسجد کی طلبہ فہرست میں نہیں ملا۔';return}if(s.archived){$('scanStatus').textContent='یہ طالب علم غیر فعال ہے؛ پہلے اسے دوبارہ فعال کریں۔';return}const key=keyFor(),[date,prayer]=key.split('|');db.attendance[key]=db.attendance[key]||{};if(db.attendance[key][id]==='حاضر'){$('scanStatus').textContent=s.name+' — اس نماز کی حاضری پہلے ہی درج ہے۔';return}if(activeMosqueId){if(!cloudReady){$('scanStatus').textContent='آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔';return}try{const ref=window.atifFirebase.firestore.collection('mosques').doc(activeMosqueId).collection('attendance').doc(encodeURIComponent(date+'__'+prayer+'__'+id));await ref.set({childId:id,date,prayer,status:'حاضر',updatedAt:firebase.firestore.FieldValue.serverTimestamp()})}catch(error){console.error('QR attendance:',error);$('scanStatus').textContent='حاضری آن لائن محفوظ نہیں ہو سکی۔';return}}db.attendance[key][id]='حاضر';save();$('scanStatus').textContent='حاضری درج ہوگئی: '+s.name+' — '+$('prayerSelect').value;return}if(/^https?:\/\//i.test(raw)){$('manualLink').value=raw;$('scanStatus').textContent='ویب لنک اسکین ہوگیا۔ لنک کھولنے کے لیے نیچے بٹن دبائیں۔';return}$('scanStatus').textContent='کوڈ پڑھا گیا، مگر یہ اس نمونے کا طالب علم QR یا ویب لنک نہیں ہے۔'}
 $('openLink').onclick=()=>{const value=$('manualLink').value.trim();try{const u=new URL(value);if(!['http:','https:'].includes(u.protocol))throw Error();window.open(u.href,'_blank','noopener')}catch{$('scanStatus').textContent='درست ویب لنک درج کریں، مثلاً https://example.com'}};
@@ -303,7 +303,7 @@ if(window.atifFirebase?.auth){
     activeMosqueId=null;
     $('createMosquePanel').hidden=true;
     $('resumeTeacherSession').hidden=true;
-    parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
+    parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
     if(user?.phoneNumber){
       $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;
       teacherAuthStatus('موبائل لاگ اِن موجود ہے۔ استاد یا والدین کا کردار الگ سے منتخب کریں۔');
@@ -489,8 +489,9 @@ $('sendParentMessage').onclick=async()=>{
   }finally{button.disabled=false}
 };
 // والدین کے لیے الگ QR کیمرہ؛ یہ صرف QR پڑھتا ہے، حاضری میں کوئی تبدیلی نہیں کرتا۔
-let parentCameraStream=null,parentScanTimer=null,parentDetector=null,parentLastScan='';
+let parentCameraStream=null,parentScanTimer=null,parentDetector=null,parentLastScan='',parentCameraGeneration=0;
 function stopParentQrCamera(){
+  parentCameraGeneration++;
   if(parentScanTimer)clearInterval(parentScanTimer);parentScanTimer=null;
   if(parentCameraStream)parentCameraStream.getTracks().forEach(track=>track.stop());
   parentCameraStream=null;$('parentCameraPreview').srcObject=null;
@@ -499,16 +500,21 @@ function stopParentQrCamera(){
 $('startParentQrScan').onclick=async()=>{
   if(!parentSessionActive){parentStatus('پہلے والدین کا OTP تصدیق کرکے محدود اکاؤنٹ فعال کریں۔');return}
   if(!('BarcodeDetector'in window)){ $('parentQrScanStatus').textContent='اس براؤزر میں QR کیمرہ دستیاب نہیں؛ نیچے کوڈ درج کرنے کا طریقہ استعمال کریں۔';return}
+  const generation=++parentCameraGeneration;$('startParentQrScan').disabled=true;
   try{
     parentDetector=new BarcodeDetector({formats:['qr_code']});
-    parentCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    $('parentCameraPreview').srcObject=parentCameraStream;await $('parentCameraPreview').play();
-    $('startParentQrScan').disabled=true;$('stopParentQrScan').disabled=false;
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    if(generation!==parentCameraGeneration||!parentSessionActive){stream.getTracks().forEach(track=>track.stop());return}
+    parentCameraStream=stream;
+    $('parentCameraPreview').srcObject=stream;await $('parentCameraPreview').play();
+    if(generation!==parentCameraGeneration||!parentSessionActive){stream.getTracks().forEach(track=>track.stop());return}
+    $('stopParentQrScan').disabled=false;
     $('parentQrScanStatus').textContent='بچے کا QR کیمرے کے سامنے لائیں۔';
     parentScanTimer=setInterval(async()=>{
+      if(generation!==parentCameraGeneration||!parentSessionActive)return;
       try{
         const codes=await parentDetector.detect($('parentCameraPreview'));
-        if(!codes.length)return;
+        if(generation!==parentCameraGeneration||!parentSessionActive||!codes.length)return;
         const raw=codes[0].rawValue||'';
         if(!raw.startsWith('ATIF-CHILD:')||raw===parentLastScan)return;
         parentLastScan=raw;$('parentQrToken').value=raw;
@@ -517,6 +523,7 @@ $('startParentQrScan').onclick=async()=>{
       }catch{}
     },450);
   }catch(error){
+    if(generation!==parentCameraGeneration)return;
     console.error('Parent QR camera:',error);
     $('parentQrScanStatus').textContent='کیمرہ نہیں کھل سکا۔ اجازت دیں اور HTTPS ویب سائٹ استعمال کریں۔ دستی کوڈ درج کرنے کا طریقہ بھی موجود ہے۔';
     stopParentQrCamera();
