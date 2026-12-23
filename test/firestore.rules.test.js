@@ -217,6 +217,16 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
 
   const newTeacherDb = env.authenticatedContext("teacher-new", { phone_number: "+919876543211" }).firestore();
   const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
+  const mismatchedBatch = writeBatch(newTeacherDb);
+  mismatchedBatch.update(newTeacherMosqueRef, {
+    activeTeacherUid: "teacher-new", pendingTeacherPhone: null,
+    pendingTeacherName: null, teacherName: "Different Name", updatedAt: serverTimestamp()
+  });
+  mismatchedBatch.set(doc(newTeacherDb, "teacherProfiles", "teacher-new"), {
+    mosqueId: "mosque-1", phoneNumber: "+919876543211", createdAt: serverTimestamp()
+  });
+  await assertFails(mismatchedBatch.commit());
+
   const transferBatch = writeBatch(newTeacherDb);
   transferBatch.update(newTeacherMosqueRef, {
     activeTeacherUid: "teacher-new",
