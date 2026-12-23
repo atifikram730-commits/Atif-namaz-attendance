@@ -141,7 +141,8 @@ service cloud.firestore {
           || isLinkedParent(mosqueId, childId);
         allow create, update: if isActiveTeacher(mosqueId)
           && hasValidGuardianPhones(request.resource.data);
-        allow delete: if isActiveTeacher(mosqueId);
+        // Student records are retained; teachers use archived=true instead of deleting.
+        allow delete: if false;
       }
 
       match /attendance/{recordId} {
