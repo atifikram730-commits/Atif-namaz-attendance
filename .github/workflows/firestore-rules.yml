@@ -1,5 +1,9 @@
 name: Firestore rules tests
 
+concurrency:
+  group: firestore-rules-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   pull_request:
     paths:
