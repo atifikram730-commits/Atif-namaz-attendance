@@ -103,6 +103,15 @@ test("first signed-in teacher can create a mosque and its child records", async 
     name: "Child Four",
     guardianPhones: ["not-a-phone"]
   }));
+  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-5"), {
+    name: "Child Five",
+    guardianPhones: ["+919876543210"],
+    isAdmin: true
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-6"), {
+    name: "Child Six",
+    guardianPhones: ["+919876543210", "+919876543210"]
+  }));
 });
 
 test("a teacher can check only their own empty lookup profile", async () => {
