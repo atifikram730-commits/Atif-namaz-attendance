@@ -45,6 +45,75 @@ function renderParentPreview(){const el=$('parentChildrenPreview');el.innerHTML=
 let teacherConfirmation=null;
 let teacherRecaptcha=null;
 function teacherAuthStatus(message){$('teacherAuthStatus').textContent=message}
+let activeMosqueId=null;
+async function resolveTeacherMosque(user){
+  const firestore=window.atifFirebase?.firestore;
+  if(!firestore||!user?.uid){teacherAuthStatus('Firebase اکاؤنٹ دستیاب نہیں۔ دوبارہ لاگ اِن کریں۔');return}
+  try{
+    const profileSnap=await firestore.collection('teacherProfiles').doc(user.uid).get();
+    if(!profileSnap.exists){
+      $('createMosquePanel').hidden=false;
+      teacherAuthStatus('موبائل کی تصدیق مکمل ہے۔ اس اکاؤنٹ کے لیے ابھی مسجد رجسٹر نہیں؛ نئی مسجد کا نام درج کریں۔');
+      return;
+    }
+    const profile=profileSnap.data();
+    if(profile.phoneNumber!==user.phoneNumber){teacherAuthStatus('اکاؤنٹ کی حفاظتی معلومات مطابقت نہیں رکھتیں۔ مدد حاصل کریں۔');return}
+    const mosqueSnap=await firestore.collection('mosques').doc(profile.mosqueId).get();
+    if(!mosqueSnap.exists){teacherAuthStatus('اس استاد کی مسجد دستیاب نہیں۔ منتظم سے رابطہ کریں۔');return}
+    activeMosqueId=profile.mosqueId;
+    const data=mosqueSnap.data();
+    db.mosque=data.name||'';
+    db.mosquePhone=data.phone||user.phoneNumber||'';
+    db.teacherName=data.teacherName||'';
+    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local display cache was not updated:',error)}
+    render();
+    $('createMosquePanel').hidden=true;
+    teacherAuthStatus('الحمدللہ! آپ کی مسجد مل گئی: '+(data.name||'نام درج نہیں')+'۔ یہ اکاؤنٹ موجودہ فعال استاد ہے۔');
+  }catch(error){
+    console.error('Teacher mosque lookup:',error);
+    teacherAuthStatus(error.code==='permission-denied'?'اس اکاؤنٹ کو اس مسجد کے ریکارڈ تک فعال رسائی نہیں۔ سابق استاد کی رسائی ختم ہو سکتی ہے۔':'مسجد کا ریکارڈ حاصل نہیں ہو سکا۔ انٹرنیٹ اور Firebase Rules چیک کریں۔');
+  }
+}
+$('createMosqueButton').onclick=async()=>{
+  const user=window.atifFirebase?.auth?.currentUser;
+  const firestore=window.atifFirebase?.firestore;
+  const name=$('newMosqueName').value.trim();
+  if(!user||!user.phoneNumber){teacherAuthStatus('پہلے موبائل OTP کی تصدیق کریں۔');return}
+  if(!name){teacherAuthStatus('مسجد کا نام درج کریں۔');return}
+  if(!firestore){teacherAuthStatus('Firestore دستیاب نہیں۔');return}
+  $('createMosqueButton').disabled=true;
+  try{
+    const mosqueRef=firestore.collection('mosques').doc();
+    const profileRef=firestore.collection('teacherProfiles').doc(user.uid);
+    const batch=firestore.batch();
+    batch.set(mosqueRef,{
+      name,
+      phone:user.phoneNumber,
+      ownerUid:user.uid,
+      activeTeacherUid:user.uid,
+      pendingTeacherPhone:null,
+      teacherName:'',
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    batch.set(profileRef,{
+      mosqueId:mosqueRef.id,
+      phoneNumber:user.phoneNumber,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await batch.commit();
+    activeMosqueId=mosqueRef.id;
+    db.mosque=name;
+    db.mosquePhone=user.phoneNumber;
+    db.teacherName='';
+    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local display cache was not updated:',error)}
+    render();
+    $('createMosquePanel').hidden=true;
+    teacherAuthStatus('مسجد کامیابی سے رجسٹر ہو گئی۔ ابھی طلبہ اور حاضری کا آن لائن اندراج اگلے مرحلے میں جوڑا جائے گا۔');
+  }catch(error){
+    console.error('Create mosque:',error);
+    teacherAuthStatus(error.code==='permission-denied'?'Firebase Rules نے مسجد بنانے کی اجازت نہیں دی۔ Rules کی جانچ درکار ہے۔':'مسجد رجسٹر نہیں ہو سکی۔ دوبارہ کوشش سے پہلے نیٹ ورک اور Firebase چیک کریں۔');
+  }finally{$('createMosqueButton').disabled=false}
+};
 function normalizeIndianPhone(value){
   let phone=String(value||'').replace(/[\s()-]/g,'');
   if(/^\d{10}$/.test(phone)) phone='+91'+phone;
@@ -91,12 +160,19 @@ $('verifyTeacherOtp').onclick=async()=>{
     $('verifyTeacherOtp').hidden=true;
     $('teacherOtpCode').value='';
     teacherConfirmation=null;
-    teacherAuthStatus('استاد کی شناخت کامیاب: '+(user.phoneNumber||'موبائل تصدیق شدہ')+'۔ اگلا مرحلہ مسجد اکاؤنٹ سے جوڑنا ہے۔');
+    teacherAuthStatus('موبائل کی تصدیق کامیاب۔ مسجد کا محفوظ ریکارڈ تلاش کیا جا رہا ہے…');
+    await resolveTeacherMosque(user);
   }catch(error){
     console.error('Teacher OTP verification:',error);
     teacherAuthStatus(error.code==='auth/invalid-verification-code'?'OTP درست نہیں۔ دوبارہ چیک کریں۔':'OTP کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔');
   }finally{$('verifyTeacherOtp').disabled=false}
 };
+if(window.atifFirebase?.auth){
+  window.atifFirebase.auth.onAuthStateChanged(user=>{
+    if(user?.phoneNumber) resolveTeacherMosque(user);
+    else {activeMosqueId=null;$('createMosquePanel').hidden=true}
+  });
+}
 $('parentLoginDemo').onclick=()=>teacherAuthStatus('والدین کا الگ OTP اور صرف منسلک بچوں تک رسائی اگلے مرحلے میں بنائی جائے گی۔');
 $('sendDemoMessage').onclick=()=>{const studentId=$('messageStudent').value,text=$('messageText').value.trim();if(!studentId||!text){alert('طالب علم اور پیغام دونوں درج کریں۔');return}db.messages=db.messages||[];db.messages.push({studentId,type:$('messageType').value,text,date:new Date().toLocaleString('ur-PK'),createdAt:Date.now()});$('messageText').value='';save();renderMessages();alert('نمونہ پیغام محفوظ ہوگیا۔ یہ ابھی صرف اسی موبائل میں ہے۔')};
 function renderFeedback(){const el=$('feedbackList');if(!el)return;el.innerHTML='';(db.feedback||[]).slice().reverse().forEach(item=>{const d=document.createElement('div');d.className='message-item';d.innerHTML=`<strong>${esc(item.type)}</strong><p>${esc(item.text)}</p><small>${esc(item.date)}</small>`;el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی رائے محفوظ نہیں۔</div>'}
