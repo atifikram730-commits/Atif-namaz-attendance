@@ -70,11 +70,9 @@ service cloud.firestore {
     }
 
     match /teacherProfiles/{uid} {
-      // A teacher can resolve their own mosque only while they are its active teacher.
-      allow read: if signedIn()
-        && request.auth.uid == uid
-        && exists(mosquePath(resource.data.mosqueId))
-        && mosqueData(resource.data.mosqueId).activeTeacherUid == uid;
+      // A teacher may read only their own minimal lookup profile.
+      // The mosque document itself remains readable only by its active teacher.
+      allow read: if signedIn() && request.auth.uid == uid;
 
       // Profile creation must be atomic with creating/accepting the matching mosque.
       allow create: if hasVerifiedPhone()
