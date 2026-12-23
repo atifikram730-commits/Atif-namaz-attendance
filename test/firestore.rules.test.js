@@ -66,7 +66,7 @@ test("unauthenticated users cannot read mosque data", async () => {
 });
 
 test("first signed-in teacher can create a mosque and its child records", async () => {
-  const db = env.authenticatedContext("teacher-first").firestore();
+  const db = env.authenticatedContext("teacher-first", { phone_number: "+919876543210" }).firestore();
   await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque"), {
     name: "My Mosque",
     ownerUid: "teacher-first",
@@ -114,7 +114,7 @@ test("linked parent can submit a pending message for their child", async () => {
 
 test("teacher transfer preserves mosque record and removes old teacher edit access", async () => {
   await seedMosqueAndChild();
-  const oldTeacherDb = env.authenticatedContext("teacher-old").firestore();
+  const oldTeacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
   const mosqueRef = doc(oldTeacherDb, "mosques", "mosque-1");
 
   await assertSucceeds(updateDoc(mosqueRef, {
