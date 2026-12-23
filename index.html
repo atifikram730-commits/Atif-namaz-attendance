@@ -63,7 +63,7 @@
       <form id="studentForm" class="panel form-grid">
         <label>بچے کا پورا نام<input id="studentName" required maxlength="80" placeholder="مثلاً محمد فیض آصف"></label>
         <label>والد کا نام<input id="fatherName" maxlength="80" placeholder="والد کا نام"></label>
-        <label>سرپرست کا موبائل نمبر<input id="parentPhone" inputmode="tel" maxlength="16" placeholder="صرف رابطے کے لیے"></label>
+        <label>سرپرست کا رابطہ نمبر<input id="parentPhone" inputmode="tel" maxlength="16" placeholder="OTP تصدیق ابھی فعال نہیں"></label>
         <button class="primary" type="submit">طالب علم شامل کریں اور QR بنائیں</button>
       </form>
       <div class="list-heading"><h3>درج شدہ طلبہ</h3><span id="studentCount">0 / 50</span></div>
@@ -125,7 +125,7 @@
           <button id="createMosqueButton" class="primary" type="button">مسجد کا محفوظ اکاؤنٹ بنائیں</button>
           <p class="muted">یہ صرف خالی مسجد اکاؤنٹ بنائے گا۔ پرانا مقامی ڈیٹا خودکار طور پر اپ لوڈ نہیں ہوگا۔</p>
         </div>
-        <p class="muted">OTP استاد کی شناخت کرتا ہے۔ مسجد کا ریکارڈ الگ محفوظ ہوگا؛ طلبہ اور حاضری کی آن لائن ہم آہنگی ابھی اگلا مرحلہ ہے۔</p>
+        <p class="muted">OTP استاد کی شناخت کرتا ہے۔ فعال استاد کے لاگ اِن کے بعد طلبہ اور حاضری اسی مسجد کے محفوظ Firebase ریکارڈ سے منسلک ہوتے ہیں۔ سرپرست کے نمبر کو OTP تصدیق سے پہلے والدین کی اجازت نہیں سمجھا جائے گا۔</p>
       </div>
       <div class="panel form-grid">
         <h3>والدین / سرپرست کا لاگ اِن</h3>
