@@ -364,3 +364,25 @@ test("one verified guardian can read multiple linked siblings but not an unrelat
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-2")));
   await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-3")));
 });
+
+
+test("teacher lookup profiles cannot be modified or deleted by the profile owner", async () => {
+  const teacherDb = env.authenticatedContext("teacher-profile-owner", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "teacherProfiles", "teacher-profile-owner"), {
+      mosqueId: "mosque-1",
+      phoneNumber: "+919876543210",
+      createdAt: new Date()
+    });
+  });
+
+  const profileRef = doc(teacherDb, "teacherProfiles", "teacher-profile-owner");
+  await assertSucceeds(getDoc(profileRef));
+  await assertFails(updateDoc(profileRef, { mosqueId: "another-mosque" }));
+  await assertFails(updateDoc(profileRef, { phoneNumber: "+919999999999" }));
+  const { deleteDoc } = await import("firebase/firestore");
+  await assertFails(deleteDoc(profileRef));
+});
