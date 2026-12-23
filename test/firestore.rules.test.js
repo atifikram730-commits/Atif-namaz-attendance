@@ -199,6 +199,20 @@ test("parents cannot approve their own notice but the active teacher can confirm
     status: "pending", createdAt: serverTimestamp()
   }));
   await assertFails(updateDoc(messageRef, { status: "confirmed" }));
+  await assertFails(deleteDoc(messageRef));
+  await assertFails(getDoc(messageRef));
+
+  const unrelatedParentDb = env.authenticatedContext("unrelated-parent", {
+    phone_number: "+919999999999"
+  }).firestore();
+  await assertFails(addDoc(collection(unrelatedParentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1",
+    phoneNumber: "+919999999999",
+    text: "Unlinked parent message",
+    status: "pending",
+    createdAt: serverTimestamp()
+  }));
+
   const teacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
   await assertSucceeds(updateDoc(doc(teacherDb, "mosques", "mosque-1", "messages", "parent-notice"), { status: "confirmed" }));
 });
