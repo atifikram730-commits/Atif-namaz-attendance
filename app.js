@@ -148,21 +148,22 @@ function startMosqueRecordSync(mosqueId){
   stopMosqueRecordSync();
   const firestore=window.atifFirebase?.firestore;
   if(!firestore||!mosqueId)return;
-  let childrenReady=false,attendanceReady=false,messagesReady=false;
+  let childrenReady=false,attendanceReady=false,messagesReady=false,syncFailed=false;
   const base=firestore.collection('mosques').doc(mosqueId);
-  const ready=()=>{cloudReady=childrenReady&&attendanceReady&&messagesReady;if(cloudReady)teacherAuthStatus('آن لائن ریکارڈ منسلک ہے۔ طلبہ، حاضری اور پیغامات Firebase سے ہم وقت ہو رہے ہیں۔')};
+  const ready=()=>{cloudReady=!syncFailed&&childrenReady&&attendanceReady&&messagesReady;if(cloudReady)teacherAuthStatus('آن لائن ریکارڈ منسلک ہے۔ طلبہ، حاضری اور پیغامات Firebase سے ہم وقت ہو رہے ہیں۔')};
+  const failSync=(error,section)=>{syncFailed=true;cloudReady=false;handleMosqueSyncError(error,section)};
   cloudUnsubscribers.push(base.collection('children').onSnapshot(snapshot=>{
     db.students=snapshot.docs.map(doc=>{const x=doc.data();return{id:doc.id,name:x.name||'',short:shortName(x.name||''),father:x.father||'',phone:x.contactPhone||'',guardianPhones:Array.isArray(x.guardianPhones)?x.guardianPhones:[],archived:x.archived===true,serial:x.serial||'',created:x.created||''}}).sort((x,y)=>(Number(x.serial)||0)-(Number(y.serial)||0));
     childrenReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}render();
-  },error=>{handleMosqueSyncError(error,'طلبہ')}));
+  },error=>{failSync(error,'طلبہ')}));
   cloudUnsubscribers.push(base.collection('attendance').onSnapshot(snapshot=>{
     const attendance={};snapshot.docs.forEach(doc=>{const x=doc.data();if(!x.date||!x.prayer||!x.childId)return;const key=x.date+'|'+x.prayer;attendance[key]=attendance[key]||{};attendance[key][x.childId]=x.status==='حاضر'?'حاضر':'غیر حاضر'});
     db.attendance=attendance;attendanceReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}render();
-  },error=>{handleMosqueSyncError(error,'حاضری')}));
+  },error=>{failSync(error,'حاضری')}));
   cloudUnsubscribers.push(base.collection('messages').onSnapshot(snapshot=>{
     db.messages=snapshot.docs.map(doc=>{const x=doc.data();return{id:doc.id,studentId:x.childId||x.studentId||'',type:x.type||'عام پیغام',text:x.text||'',date:x.date||'',attendanceDate:x.attendanceDate||'',prayer:x.prayer||'',createdAt:x.createdAt?.toMillis?x.createdAt.toMillis():Number(x.createdAt)||0,status:x.status||'teacher-note'}}).sort((a,b)=>a.createdAt-b.createdAt);
     messagesReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}renderMessages();
-  },error=>{handleMosqueSyncError(error,'پیغامات')}));
+  },error=>{failSync(error,'پیغامات')}));
 }
 async function resolveTeacherMosque(user){
   const firestore=window.atifFirebase?.firestore;
