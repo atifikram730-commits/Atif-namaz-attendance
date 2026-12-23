@@ -288,8 +288,8 @@ $('addParentQr').onclick=async()=>{
     if(!childSnap.exists)throw new Error('QR_NOT_FOUND');
     const child=childSnap.data();
     if(!Array.isArray(child.guardianPhones)||!child.guardianPhones.includes(window.atifFirebase.auth.currentUser.phoneNumber))throw new Error('NOT_LINKED');
-    const mosqueSnap=await mosqueRef.get();
-    const mosqueName=mosqueSnap.exists?(mosqueSnap.data().name||'مسجد'):'مسجد';
+    // Parents cannot read the mosque document; show a short opaque mosque ID instead.
+    const mosqueName='مسجد شناخت: '+parts[1].slice(0,8);
     const attendanceSnap=await mosqueRef.collection('attendance').where('childId','==',parts[2]).get();
     const attendance=attendanceSnap.docs.map(doc=>{const x=doc.data();return{date:x.date||'',prayer:x.prayer||'',status:x.status||''}});
     parentLinkedChildren.push({mosqueId:parts[1],childId:parts[2],name:child.name||'طالب علم',mosqueName,attendance});
