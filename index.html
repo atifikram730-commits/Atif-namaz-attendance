@@ -151,6 +151,14 @@
         <p class="muted">والدین صرف منسلک بچوں کی حاضری دیکھ سکتے ہیں؛ حاضری میں تبدیلی کا اختیار نہیں ہوگا۔</p>
         <h3>منسلک بچوں کی رپورٹس</h3>
         <div id="parentChildrenPreview" class="student-list"></div>
+        <div class="panel form-grid">
+          <h3>استاد کو نماز کی اطلاع بھیجیں</h3>
+          <label>بچہ منتخب کریں<select id="parentMessageChild"><option value="">پہلے QR منسلک کریں</option></select></label>
+          <label>اطلاع کی قسم<select id="parentMessageType"><option>گھر میں نماز ادا کی</option><option>دوسری مسجد میں نماز ادا کی</option><option>غیر حاضری کی اطلاع</option><option>استاد کے لیے پیغام</option></select></label>
+          <label>تفصیل<textarea id="parentMessageText" rows="3" maxlength="500" placeholder="استاد کے لیے مختصر اطلاع لکھیں"></textarea></label>
+          <button id="sendParentMessage" class="primary" type="button">استاد کو اطلاع بھیجیں</button>
+          <p id="parentMessageStatus" class="muted" aria-live="polite">یہ اطلاع استاد کو زیرِ تصدیق پیغام کے طور پر ملے گی؛ حاضری خودکار طور پر تبدیل نہیں ہوگی۔</p>
+        </div>
       </div>
       <div class="panel">
         <h3>استاد کی تبدیلی</h3>
