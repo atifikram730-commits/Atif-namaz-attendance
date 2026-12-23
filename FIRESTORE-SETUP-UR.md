@@ -10,6 +10,7 @@ Firebase Console میں موجود Cloud Firestore کا `(default)` database ا�
 - `teacherProfiles/{uid}`: استاد کی نجی شناختی دستاویز، جس میں صرف `mosqueId`، تصدیق شدہ `phoneNumber` اور `createdAt` ہوں گے۔ اسے صرف موجودہ فعال استاد پڑھ سکتا ہے؛ سابق استاد کی منتقلی کے بعد رسائی بند ہو جاتی ہے۔
 - `mosques/{mosqueId}`: مسجد کا نام، فون، اصل تخلیق کنندہ `ownerUid`، موجودہ ذمہ دار استاد `activeTeacherUid`، اور منتقلی کے دوران `pendingTeacherPhone`۔
 - `mosques/{mosqueId}/children/{childId}`: بچے کا ریکارڈ اور `guardianPhones` کی فہرست (زیادہ سے زیادہ دو نمبر؛ ان کی ملکیت والدین کے اپنے OTP لاگ اِن سے ثابت ہوگی)۔
+- مسجد کے بچوں کے نئے QR میں صرف `ATIF-CHILD:{mosqueId}:{childId}` شناخت ہوگی؛ بچے کا نام، فون یا والد کا نام QR میں نہیں ہوگا۔ پرانے مقامی `ATIF-DEMO` QR صرف اسی پرانے ڈیمو طریقے سے استاد کے موبائل میں چلیں گے۔
 - `mosques/{mosqueId}/attendance/{recordId}`: `childId`، تاریخ، نماز اور حاضری۔
 - `mosques/{mosqueId}/messages/{messageId}`: والدین کے پیغامات؛ والدین صرف اپنے منسلک بچے کے لیے `pending` پیغام بھیج سکیں گے۔
 
