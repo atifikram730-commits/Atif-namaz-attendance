@@ -300,11 +300,46 @@ $('addParentQr').onclick=async()=>{
     parentStatus(error.message==='NOT_LINKED'?'اس QR کے بچے کے ریکارڈ میں یہ موبائل نمبر سرپرست کے طور پر درج نہیں۔':error.message==='QR_NOT_FOUND'?'یہ QR ریکارڈ نہیں ملا۔':'ریکارڈ نہیں کھل سکا۔ انٹرنیٹ یا Firebase Rules چیک کریں۔')
   }finally{$('addParentQr').disabled=false}
 };
+// والدین کے لیے الگ QR کیمرہ؛ یہ صرف QR پڑھتا ہے، حاضری میں کوئی تبدیلی نہیں کرتا۔
+let parentCameraStream=null,parentScanTimer=null,parentDetector=null,parentLastScan='';
+function stopParentQrCamera(){
+  if(parentScanTimer)clearInterval(parentScanTimer);parentScanTimer=null;
+  if(parentCameraStream)parentCameraStream.getTracks().forEach(track=>track.stop());
+  parentCameraStream=null;$('parentCameraPreview').srcObject=null;
+  $('startParentQrScan').disabled=false;$('stopParentQrScan').disabled=true;
+}
+$('startParentQrScan').onclick=async()=>{
+  if(!parentSessionActive){parentStatus('پہلے والدین کا OTP تصدیق کرکے محدود اکاؤنٹ فعال کریں۔');return}
+  if(!('BarcodeDetector'in window)){ $('parentQrScanStatus').textContent='اس براؤزر میں QR کیمرہ دستیاب نہیں؛ نیچے کوڈ درج کرنے کا طریقہ استعمال کریں۔';return}
+  try{
+    parentDetector=new BarcodeDetector({formats:['qr_code']});
+    parentCameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    $('parentCameraPreview').srcObject=parentCameraStream;await $('parentCameraPreview').play();
+    $('startParentQrScan').disabled=true;$('stopParentQrScan').disabled=false;
+    $('parentQrScanStatus').textContent='بچے کا QR کیمرے کے سامنے لائیں۔';
+    parentScanTimer=setInterval(async()=>{
+      try{
+        const codes=await parentDetector.detect($('parentCameraPreview'));
+        if(!codes.length)return;
+        const raw=codes[0].rawValue||'';
+        if(!raw.startsWith('ATIF-CHILD:')||raw===parentLastScan)return;
+        parentLastScan=raw;$('parentQrToken').value=raw;
+        stopParentQrCamera();$('parentQrScanStatus').textContent='QR پڑھ لیا گیا؛ اب محفوظ تصدیق جاری ہے۔';
+        $('addParentQr').click();setTimeout(()=>{parentLastScan=''},1500);
+      }catch{}
+    },450);
+  }catch(error){
+    console.error('Parent QR camera:',error);
+    $('parentQrScanStatus').textContent='کیمرہ نہیں کھل سکا۔ اجازت دیں اور HTTPS ویب سائٹ استعمال کریں۔ دستی کوڈ درج کرنے کا طریقہ بھی موجود ہے۔';
+    stopParentQrCamera();
+  }
+};
+$('stopParentQrScan').onclick=stopParentQrCamera;
 $('sendDemoMessage').onclick=async()=>{const studentId=$('messageStudent').value,text=$('messageText').value.trim();if(!studentId||!text){alert('طالب علم اور پیغام دونوں درج کریں۔');return}const type=$('messageType').value,date=new Date().toLocaleString('ur-PK'),createdAt=Date.now();if(activeMosqueId){if(!cloudReady){alert('آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔');return}try{await window.atifFirebase.firestore.collection('mosques').doc(activeMosqueId).collection('messages').add({childId:studentId,type,text,date,createdAt,status:'teacher-note',createdAtServer:firebase.firestore.FieldValue.serverTimestamp()})}catch(error){console.error('Save message:',error);alert('پیغام Firebase میں محفوظ نہیں ہو سکا۔');return}}else{db.messages=db.messages||[];db.messages.push({studentId,type,text,date,createdAt});save()}$('messageText').value='';renderMessages();alert(activeMosqueId?'پیغام Firebase میں محفوظ ہو گیا۔':'پیغام صرف اسی موبائل میں محفوظ ہوا؛ آن لائن کے لیے استاد لاگ اِن کریں۔')};
 function renderFeedback(){const el=$('feedbackList');if(!el)return;el.innerHTML='';(db.feedback||[]).slice().reverse().forEach(item=>{const d=document.createElement('div');d.className='message-item';d.innerHTML=`<strong>${esc(item.type)}</strong><p>${esc(item.text)}</p><small>${esc(item.date)}</small>`;el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی رائے محفوظ نہیں۔</div>'}
 $('feedbackForm').addEventListener('submit',e=>{e.preventDefault();const text=$('feedbackText').value.trim();if(!text)return;db.feedback=db.feedback||[];db.feedback.push({type:$('feedbackType').value,text,date:new Date().toLocaleString('ur-PK')});$('feedbackText').value='';save();renderFeedback();alert('آپ کی رائے اس موبائل میں محفوظ ہوگئی۔ آن لائن بھیجنے کی سہولت Firebase کے بعد فعال ہوگی۔')});
 $('exportData').onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='atif-namaz-demo-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('clearData').onclick=()=>{if(confirm('کیا آپ اس موبائل کے نمونے کا تمام مقامی ڈیٹا حذف کرنا چاہتے ہیں؟')){localStorage.removeItem(KEY);db={mosque:'',mosquePhone:'',teacherName:'',teacherPhoto:'',students:[],attendance:{},messages:[],feedback:[]};render()}};
-window.addEventListener('pagehide',stopCamera);
+window.addEventListener('pagehide',()=>{stopCamera();stopParentQrCamera()});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
 render();
