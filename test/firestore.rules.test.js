@@ -214,6 +214,14 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
   }));
   const beforeAcceptance = await getDoc(mosqueRef);
   assert.equal(beforeAcceptance.data().teacherName, "Old Teacher");
+  await assertFails(updateDoc(mosqueRef, {
+    pendingTeacherPhone: "invalid-number",
+    pendingTeacherName: "Another Teacher"
+  }));
+  await assertFails(updateDoc(mosqueRef, {
+    pendingTeacherPhone: "+919876543211",
+    pendingTeacherName: ""
+  }));
 
   const newTeacherDb = env.authenticatedContext("teacher-new", { phone_number: "+919876543211" }).firestore();
   const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
