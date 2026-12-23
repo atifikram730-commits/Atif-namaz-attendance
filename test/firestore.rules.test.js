@@ -486,15 +486,40 @@ test("one verified guardian can read multiple linked siblings but not an unrelat
       name: "Unrelated Child",
       guardianPhones: ["+919999999999"]
     });
+    await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-child-2"), {
+      childId: "child-2",
+      date: "2026-12-23",
+      prayer: "Zuhr",
+      present: true
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-child-3"), {
+      childId: "child-3",
+      date: "2026-12-23",
+      prayer: "Asr",
+      present: true
+    });
   });
 
   const parentDb = env.authenticatedContext("parent-siblings", {
     phone_number: "+919876543210"
   }).firestore();
+  const attendance = collection(parentDb, "mosques", "mosque-1", "attendance");
 
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-2")));
   await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-3")));
+
+  // The same verified guardian can read attendance for each linked sibling.
+  const siblingAttendance = await assertSucceeds(getDocs(query(
+    attendance,
+    where("childId", "==", "child-2")
+  )));
+  assert.equal(siblingAttendance.size, 1);
+  assert.equal(siblingAttendance.docs[0].id, "att-child-2");
+
+  // A query for an unrelated child, or an unconstrained query, must not expose records.
+  await assertFails(getDocs(query(attendance, where("childId", "==", "child-3"))));
+  await assertFails(getDocs(attendance));
 });
 
 
