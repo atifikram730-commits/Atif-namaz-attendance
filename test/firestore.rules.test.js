@@ -77,6 +77,18 @@ test("first signed-in teacher can create a mosque and its child records", async 
     name: "Child One",
     guardianPhones: ["+919876543210"]
   }));
+  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-2"), {
+    name: "Child Two",
+    guardianPhones: ["+919876543210", "+919876543211"]
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-3"), {
+    name: "Child Three",
+    guardianPhones: ["+919876543210", "+919876543211", "+919876543212"]
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-4"), {
+    name: "Child Four",
+    guardianPhones: ["not-a-phone"]
+  }));
 });
 
 test("linked parent can read their child and attendance but cannot edit attendance", async () => {
