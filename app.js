@@ -185,19 +185,35 @@ $('verifyTeacherOtp').onclick=async()=>{
     $('verifyTeacherOtp').hidden=true;
     $('teacherOtpCode').value='';
     teacherConfirmation=null;
-    teacherAuthStatus('موبائل کی تصدیق کامیاب۔ مسجد کا محفوظ ریکارڈ تلاش کیا جا رہا ہے…');
+    $('resumeTeacherSession').hidden=false;
+    teacherAuthStatus('موبائل کی تصدیق کامیاب۔ اب استاد کا محفوظ اکاؤنٹ کھولنے کے لیے نیچے والا بٹن دبائیں۔');
   }catch(error){
     console.error('Teacher OTP verification:',error);
     teacherAuthStatus(error.code==='auth/invalid-verification-code'?'OTP درست نہیں۔ دوبارہ چیک کریں۔':'OTP کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔');
   }finally{$('verifyTeacherOtp').disabled=false}
 };
+$('resumeTeacherSession').onclick=()=>{
+  const user=window.atifFirebase?.auth?.currentUser;
+  if(!user?.phoneNumber){teacherAuthStatus('پہلے موبائل OTP سے لاگ اِن کریں۔');return}
+  stopMosqueRecordSync();
+  activeMosqueId=null;
+  resolveTeacherMosque(user);
+};
 if(window.atifFirebase?.auth){
   window.atifFirebase.auth.onAuthStateChanged(user=>{
-    if(user?.phoneNumber) resolveTeacherMosque(user);
-    else {stopMosqueRecordSync();activeMosqueId=null;$('createMosquePanel').hidden=true}
+    stopMosqueRecordSync();
+    activeMosqueId=null;
+    $('createMosquePanel').hidden=true;
+    $('resumeTeacherSession').hidden=true;
+    if(user?.phoneNumber){
+      $('resumeTeacherSession').hidden=false;
+      teacherAuthStatus('موبائل لاگ اِن موجود ہے۔ استاد کا اکاؤنٹ کھولنے کے لیے اپنا کردار واضح طور پر منتخب کریں۔');
+    }else{
+      teacherAuthStatus('استاد لاگ اِن کے لیے موبائل OTP استعمال کریں۔ والدین کا لاگ اِن اگلے مرحلے میں الگ فعال ہوگا۔');
+    }
   });
 }
-$('parentLoginDemo').onclick=()=>teacherAuthStatus('والدین کا الگ OTP اور صرف منسلک بچوں تک رسائی اگلے مرحلے میں بنائی جائے گی۔');
+$('parentLoginDemo').onclick=()=>teacherAuthStatus('والدین کا الگ OTP اور صرف QR سے منسلک بچوں تک رسائی اگلے مرحلے میں بنائی جائے گی۔');
 $('sendDemoMessage').onclick=async()=>{const studentId=$('messageStudent').value,text=$('messageText').value.trim();if(!studentId||!text){alert('طالب علم اور پیغام دونوں درج کریں۔');return}const type=$('messageType').value,date=new Date().toLocaleString('ur-PK'),createdAt=Date.now();if(activeMosqueId){if(!cloudReady){alert('آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔');return}try{await window.atifFirebase.firestore.collection('mosques').doc(activeMosqueId).collection('messages').add({childId:studentId,type,text,date,createdAt,status:'teacher-note',createdAtServer:firebase.firestore.FieldValue.serverTimestamp()})}catch(error){console.error('Save message:',error);alert('پیغام Firebase میں محفوظ نہیں ہو سکا۔');return}}else{db.messages=db.messages||[];db.messages.push({studentId,type,text,date,createdAt});save()}$('messageText').value='';renderMessages();alert(activeMosqueId?'پیغام Firebase میں محفوظ ہو گیا۔':'پیغام صرف اسی موبائل میں محفوظ ہوا؛ آن لائن کے لیے استاد لاگ اِن کریں۔')};
 function renderFeedback(){const el=$('feedbackList');if(!el)return;el.innerHTML='';(db.feedback||[]).slice().reverse().forEach(item=>{const d=document.createElement('div');d.className='message-item';d.innerHTML=`<strong>${esc(item.type)}</strong><p>${esc(item.text)}</p><small>${esc(item.date)}</small>`;el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی رائے محفوظ نہیں۔</div>'}
 $('feedbackForm').addEventListener('submit',e=>{e.preventDefault();const text=$('feedbackText').value.trim();if(!text)return;db.feedback=db.feedback||[];db.feedback.push({type:$('feedbackType').value,text,date:new Date().toLocaleString('ur-PK')});$('feedbackText').value='';save();renderFeedback();alert('آپ کی رائے اس موبائل میں محفوظ ہوگئی۔ آن لائن بھیجنے کی سہولت Firebase کے بعد فعال ہوگی۔')});
