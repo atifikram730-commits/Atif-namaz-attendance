@@ -303,6 +303,32 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
 });
 
 
+test("teacher can archive and restore a child without deleting attendance history", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  const childRef = doc(teacherDb, "mosques", "mosque-1", "children", "child-1");
+  const attendanceRef = doc(teacherDb, "mosques", "mosque-1", "attendance", "att-1");
+
+  await assertSucceeds(updateDoc(childRef, { archived: true }));
+  const archivedChild = await getDoc(childRef);
+  assert.equal(archivedChild.data().archived, true);
+  await assertSucceeds(getDoc(attendanceRef));
+
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const parentChild = await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  assert.equal(parentChild.data().archived, true);
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
+
+  await assertSucceeds(updateDoc(childRef, { archived: false }));
+  const restoredChild = await getDoc(childRef);
+  assert.equal(restoredChild.data().archived, false);
+  await assertSucceeds(getDoc(attendanceRef));
+});
+
 test("active teacher can create and read mosque child and attendance records", async () => {
   const db = env.authenticatedContext("teacher-cloud", { phone_number: "+919876543210" }).firestore();
   const batch = writeBatch(db);
