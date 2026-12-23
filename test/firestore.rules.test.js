@@ -15,6 +15,7 @@ import {
   where,
   setDoc,
   updateDoc,
+  deleteDoc,
   addDoc,
   serverTimestamp,
   writeBatch
@@ -385,4 +386,21 @@ test("teacher lookup profiles cannot be modified or deleted by the profile owner
   await assertFails(updateDoc(profileRef, { phoneNumber: "+919999999999" }));
   const { deleteDoc } = await import("firebase/firestore");
   await assertFails(deleteDoc(profileRef));
+});
+
+
+test("mosque records cannot be deleted and unauthenticated users cannot create teacher profiles", async () => {
+  await seedMosqueAndChild();
+
+  const anonymousDb = env.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(anonymousDb, "teacherProfiles", "forged-teacher"), {
+    mosqueId: "mosque-1",
+    phoneNumber: "+919876543210",
+    createdAt: serverTimestamp()
+  }));
+
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  await assertFails(deleteDoc(doc(teacherDb, "mosques", "mosque-1")));
 });
