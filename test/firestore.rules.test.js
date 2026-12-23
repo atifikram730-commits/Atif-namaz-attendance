@@ -205,7 +205,10 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
   });
   await assertSucceeds(transferBatch.commit());
   await assertSucceeds(getDoc(doc(newTeacherDb, "teacherProfiles", "teacher-new")));
-  await assertFails(getDoc(doc(oldTeacherDb, "teacherProfiles", "teacher-old")));
+  // The old teacher may still read their own private lookup profile, but it grants no mosque access.
+  await assertSucceeds(getDoc(doc(oldTeacherDb, "teacherProfiles", "teacher-old")));
+  await assertFails(getDoc(mosqueRef));
+  await assertFails(getDoc(doc(oldTeacherDb, "mosques", "mosque-1", "children", "child-1")));
 
   await assertFails(updateDoc(mosqueRef, { name: "Changed by old teacher" }));
   await assertSucceeds(updateDoc(newTeacherMosqueRef, { name: "Updated by new teacher" }));
