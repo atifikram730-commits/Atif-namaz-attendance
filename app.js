@@ -220,6 +220,12 @@ let parentConfirmation=null,parentRecaptcha=null,parentSessionActive=false,paren
 function parentStatus(message){$('parentAuthStatus').textContent=message}
 function renderParentChildren(){
   const el=$('parentChildrenPreview');el.innerHTML='';
+  const messageSelect=$('parentMessageChild');
+  if(messageSelect){
+    const previous=messageSelect.value;
+    messageSelect.innerHTML='<option value="">بچہ منتخب کریں</option>'+parentLinkedChildren.map(item=>'<option value="'+esc(item.mosqueId+'|'+item.childId)+'">'+esc(item.name)+'</option>').join('');
+    if(parentLinkedChildren.some(item=>item.mosqueId+'|'+item.childId===previous))messageSelect.value=previous;
+  }
   if(!parentLinkedChildren.length){el.textContent='ابھی کوئی QR منسلک نہیں۔ ہر بچے کا مسجد والا QR درج کریں۔';return}
   parentLinkedChildren.forEach(item=>{
     const card=document.createElement('div');card.className='panel';
@@ -299,6 +305,29 @@ $('addParentQr').onclick=async()=>{
     console.error('Parent QR link:',error);
     parentStatus(error.message==='NOT_LINKED'?'اس QR کے بچے کے ریکارڈ میں یہ موبائل نمبر سرپرست کے طور پر درج نہیں۔':error.message==='QR_NOT_FOUND'?'یہ QR ریکارڈ نہیں ملا۔':'ریکارڈ نہیں کھل سکا۔ انٹرنیٹ یا Firebase Rules چیک کریں۔')
   }finally{$('addParentQr').disabled=false}
+};
+$('sendParentMessage').onclick=async()=>{
+  if(!parentSessionActive){$('parentMessageStatus').textContent='پہلے والدین کا محدود اکاؤنٹ فعال کریں۔';return}
+  const selected=$('parentMessageChild').value,parts=selected.split('|');
+  const item=parentLinkedChildren.find(x=>x.mosqueId===parts[0]&&x.childId===parts[1]);
+  const text=$('parentMessageText').value.trim(),type=$('parentMessageType').value;
+  if(!item){$('parentMessageStatus').textContent='بچہ منتخب کریں اور پہلے اس کا QR منسلک کریں۔';return}
+  if(!text){$('parentMessageStatus').textContent='مختصر اطلاع لکھیں۔';return}
+  if(text.length>500){$('parentMessageStatus').textContent='پیغام 500 حروف سے کم رکھیں۔';return}
+  const button=$('sendParentMessage');button.disabled=true;
+  try{
+    const base=window.atifFirebase.firestore.collection('mosques').doc(item.mosqueId);
+    await base.collection('messages').add({
+      childId:item.childId,type,text,date:new Date().toLocaleString('ur-PK'),
+      phoneNumber:window.atifFirebase.auth.currentUser.phoneNumber,
+      status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    $('parentMessageText').value='';
+    $('parentMessageStatus').textContent='اطلاع استاد کو بھیج دی گئی ہے۔ حاضری تبدیل نہیں ہوئی؛ استاد اس کی تصدیق کریں گے۔';
+  }catch(error){
+    console.error('Parent message:',error);
+    $('parentMessageStatus').textContent='اطلاع نہیں بھیجی جا سکی۔ انٹرنیٹ یا Firebase Rules چیک کریں۔';
+  }finally{button.disabled=false}
 };
 // والدین کے لیے الگ QR کیمرہ؛ یہ صرف QR پڑھتا ہے، حاضری میں کوئی تبدیلی نہیں کرتا۔
 let parentCameraStream=null,parentScanTimer=null,parentDetector=null,parentLastScan='';
