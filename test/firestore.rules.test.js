@@ -74,6 +74,10 @@ test("unauthenticated users cannot read mosque data", async () => {
   const db = env.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, "mosques", "mosque-1")));
   await assertFails(getDoc(doc(db, "mosques", "mosque-1", "children", "child-1")));
+  await assertFails(getDoc(doc(db, "mosques", "mosque-1", "attendance", "att-1")));
+  await assertFails(setDoc(doc(db, "mosques", "mosque-1", "attendance", "anonymous-attendance"), {
+    childId: "child-1", date: "2026-12-23", prayer: "Fajr", present: true
+  }));
 });
 
 test("first signed-in teacher can create a mosque and its child records", async () => {
@@ -164,9 +168,22 @@ test("linked parent can read their child and attendance but cannot edit attendan
     collection(parentDb, "mosques", "mosque-1", "attendance"),
     where("childId", "==", "child-1")
   )));
-  await assertFails(updateDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1"), {
-    present: false
+  const attendanceRef = doc(parentDb, "mosques", "mosque-1", "attendance", "att-1");
+  await assertFails(setDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "parent-created"), {
+    childId: "child-1", date: "2026-12-23", prayer: "Zuhr", present: true
   }));
+  await assertFails(updateDoc(attendanceRef, { present: false }));
+  await assertFails(deleteDoc(attendanceRef));
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "children", "child-unrelated"), {
+      name: "Unrelated Child", guardianPhones: ["+919999999999"]
+    });
+    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "attendance", "att-unrelated"), {
+      childId: "child-unrelated", date: "2026-12-23", prayer: "Fajr", present: true
+    });
+  });
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-unrelated")));
 
   const otherParentDb = env.authenticatedContext("parent-2", {
     phone_number: "+919999999999"
@@ -269,6 +286,12 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
   await assertSucceeds(getDoc(doc(oldTeacherDb, "teacherProfiles", "teacher-old")));
   await assertFails(getDoc(mosqueRef));
   await assertFails(getDoc(doc(oldTeacherDb, "mosques", "mosque-1", "children", "child-1")));
+  const attendanceRef = doc(oldTeacherDb, "mosques", "mosque-1", "attendance", "att-1");
+  await assertFails(getDoc(attendanceRef));
+  await assertFails(updateDoc(attendanceRef, { present: false }));
+  const newAttendanceRef = doc(newTeacherDb, "mosques", "mosque-1", "attendance", "att-1");
+  await assertSucceeds(getDoc(newAttendanceRef));
+  await assertSucceeds(updateDoc(newAttendanceRef, { present: false }));
 
   await assertFails(updateDoc(mosqueRef, { name: "Changed by old teacher" }));
   await assertSucceeds(updateDoc(newTeacherMosqueRef, { name: "Updated by new teacher" }));
