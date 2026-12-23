@@ -17,6 +17,7 @@ service cloud.firestore {
 
     function hasVerifiedPhone() {
       return signedIn()
+        && request.auth.token.keys().hasAny(['phone_number'])
         && request.auth.token.phone_number is string;
     }
 
