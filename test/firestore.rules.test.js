@@ -281,3 +281,29 @@ test("active teacher can create and read mosque child and attendance records", a
   const readBack = await getDoc(attendanceRef);
   assert.equal(readBack.data().status, "حاضر");
 });
+
+test("teacher cannot save invalid guardian phone lists", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
+  const children = collection(teacherDb, "mosques", "mosque-1", "children");
+
+  await assertFails(setDoc(doc(children, "too-many-guardians"), {
+    name: "Too Many Guardians",
+    guardianPhones: ["+919876543210", "+919876543211", "+919876543213"]
+  }));
+
+  await assertFails(setDoc(doc(children, "duplicate-guardians"), {
+    name: "Duplicate Guardians",
+    guardianPhones: ["+919876543210", "+919876543210"]
+  }));
+
+  await assertFails(setDoc(doc(children, "invalid-guardian"), {
+    name: "Invalid Guardian",
+    guardianPhones: ["12345"]
+  }));
+
+  await assertSucceeds(setDoc(doc(children, "two-valid-guardians"), {
+    name: "Two Valid Guardians",
+    guardianPhones: ["+919876543210", "+919876543211"]
+  }));
+});
