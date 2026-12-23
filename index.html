@@ -141,6 +141,9 @@
         <p id="parentAuthStatus" class="muted" aria-live="polite">والدین اپنے نمبر سے OTP حاصل کریں۔</p>
         <div id="parentQrPanel" hidden class="panel form-grid">
           <h3>بچے کا مسجد والا QR شامل کریں</h3>
+          <video id="parentCameraPreview" playsinline muted aria-label="والدین کا QR کیمرہ"></video>
+          <div class="button-row"><button id="startParentQrScan" class="primary" type="button">کیمرے سے QR اسکین کریں</button><button id="stopParentQrScan" class="secondary" type="button" disabled>اسکین روکیں</button></div>
+          <p id="parentQrScanStatus" class="muted" aria-live="polite">کیمرہ شروع کرنے کے لیے بٹن دبائیں، یا نیچے کوڈ درج کریں۔</p>
           <label>QR میں موجود کوڈ درج کریں<input id="parentQrToken" autocomplete="off" placeholder="ATIF-CHILD:مسجد-ID:بچہ-ID"></label>
           <button id="addParentQr" class="secondary" type="button">بچہ منسلک کریں</button>
           <p class="muted">QR کوڈ مسجد کے استاد سے حاصل کریں۔ ہر بھائی یا بہن کا QR الگ شامل کریں۔ صرف آپ کے تصدیق شدہ نمبر سے منسلک بچوں کی معلومات کھلیں گی۔</p>
