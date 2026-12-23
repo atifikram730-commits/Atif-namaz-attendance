@@ -200,10 +200,30 @@ test("linked parent can submit a pending message for their child", async () => {
 
   await assertSucceeds(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
     childId: "child-1",
-    phoneNumber: "+919876543210",
+    type: "گھر میں نماز ادا کی",
     text: "Prayed at home",
+    date: "23/12/2026",
+    attendanceDate: "2026-12-23",
+    prayer: "فجر",
+    phoneNumber: "+919876543210",
     status: "pending",
     createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Invalid extra field",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "pending",
+    createdAt: serverTimestamp(), isAdmin: true
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Bad prayer",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "نامعلوم",
+    phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "x".repeat(501),
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
   }));
 });
 
