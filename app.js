@@ -131,6 +131,18 @@ let activeMosqueId=null;
 let cloudReady=false;
 let cloudUnsubscribers=[];
 function stopMosqueRecordSync(){cloudUnsubscribers.forEach(unsub=>{try{unsub()}catch{}});cloudUnsubscribers=[];cloudReady=false}
+function handleMosqueSyncError(error,section){
+  console.error(section+' listener:',error);
+  cloudReady=false;
+  if(error?.code==='permission-denied'){
+    stopMosqueRecordSync();
+    activeMosqueId=null;
+    teacherAuthStatus('اس مسجد تک استاد کی اجازت اب فعال نہیں۔ محفوظ ریکارڈ کی ترمیم روک دی گئی ہے؛ اگر آپ نئے استاد ہیں تو اپنے OTP اکاؤنٹ سے دوبارہ کردار منتخب کریں۔');
+    return true;
+  }
+  teacherAuthStatus(section+' کا آن لائن ریکارڈ نہیں پڑھا جا سکا۔ آن لائن تبدیلیاں روک دی گئی ہیں؛ انٹرنیٹ اور Firebase Rules چیک کریں۔');
+  return false;
+}
 function startMosqueRecordSync(mosqueId){
   stopMosqueRecordSync();
   const firestore=window.atifFirebase?.firestore;
@@ -141,15 +153,15 @@ function startMosqueRecordSync(mosqueId){
   cloudUnsubscribers.push(base.collection('children').onSnapshot(snapshot=>{
     db.students=snapshot.docs.map(doc=>{const x=doc.data();return{id:doc.id,name:x.name||'',short:shortName(x.name||''),father:x.father||'',phone:x.contactPhone||'',guardianPhones:Array.isArray(x.guardianPhones)?x.guardianPhones:[],archived:x.archived===true,serial:x.serial||'',created:x.created||''}}).sort((x,y)=>(Number(x.serial)||0)-(Number(y.serial)||0));
     childrenReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}render();
-  },error=>{console.error('Children listener:',error);cloudReady=false;teacherAuthStatus('طلبہ کا آن لائن ریکارڈ نہیں پڑھا جا سکا۔ آن لائن تبدیلیاں روک دی گئی ہیں؛ Firebase Rules چیک کریں۔')}));
+  },error=>{handleMosqueSyncError(error,'طلبہ')}));
   cloudUnsubscribers.push(base.collection('attendance').onSnapshot(snapshot=>{
     const attendance={};snapshot.docs.forEach(doc=>{const x=doc.data();if(!x.date||!x.prayer||!x.childId)return;const key=x.date+'|'+x.prayer;attendance[key]=attendance[key]||{};attendance[key][x.childId]=x.status==='حاضر'?'حاضر':'غیر حاضر'});
     db.attendance=attendance;attendanceReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}render();
-  },error=>{console.error('Attendance listener:',error);cloudReady=false;teacherAuthStatus('حاضری کا آن لائن ریکارڈ نہیں پڑھا جا سکا۔ آن لائن تبدیلیاں روک دی گئی ہیں؛ Firebase Rules چیک کریں۔')}));
+  },error=>{handleMosqueSyncError(error,'حاضری')}));
   cloudUnsubscribers.push(base.collection('messages').onSnapshot(snapshot=>{
     db.messages=snapshot.docs.map(doc=>{const x=doc.data();return{id:doc.id,studentId:x.childId||x.studentId||'',type:x.type||'عام پیغام',text:x.text||'',date:x.date||'',attendanceDate:x.attendanceDate||'',prayer:x.prayer||'',createdAt:x.createdAt?.toMillis?x.createdAt.toMillis():Number(x.createdAt)||0,status:x.status||'teacher-note'}}).sort((a,b)=>a.createdAt-b.createdAt);
     messagesReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}renderMessages();
-  },error=>{console.error('Messages listener:',error);cloudReady=false;teacherAuthStatus('پیغامات کا آن لائن ریکارڈ نہیں پڑھا جا سکا۔ آن لائن تبدیلیاں روک دی گئی ہیں؛ Firebase Rules چیک کریں۔')}));
+  },error=>{handleMosqueSyncError(error,'پیغامات')}));
 }
 async function resolveTeacherMosque(user){
   const firestore=window.atifFirebase?.firestore;
