@@ -7,10 +7,15 @@ Firebase Console میں موجود Cloud Firestore کا `(default)` database ا�
 
 ## مجوزہ ڈیٹا کی ساخت
 
+- `teacherProfiles/{uid}`: استاد کی نجی شناختی دستاویز، جس میں صرف `mosqueId`، تصدیق شدہ `phoneNumber` اور `createdAt` ہوں گے۔ اسے صرف موجودہ فعال استاد پڑھ سکتا ہے؛ سابق استاد کی منتقلی کے بعد رسائی بند ہو جاتی ہے۔
 - `mosques/{mosqueId}`: مسجد کا نام، فون، اصل تخلیق کنندہ `ownerUid`، موجودہ ذمہ دار استاد `activeTeacherUid`، اور منتقلی کے دوران `pendingTeacherPhone`۔
 - `mosques/{mosqueId}/children/{childId}`: بچے کا ریکارڈ اور `guardianPhones` کی فہرست (زیادہ سے زیادہ دو تصدیق شدہ والدین/سرپرست نمبر)۔
 - `mosques/{mosqueId}/attendance/{recordId}`: `childId`، تاریخ، نماز اور حاضری۔
 - `mosques/{mosqueId}/messages/{messageId}`: والدین کے پیغامات؛ والدین صرف اپنے منسلک بچے کے لیے `pending` پیغام بھیج سکیں گے۔
+
+## استاد کے اکاؤنٹ کی مسجد سے وابستگی
+
+مسجد بناتے وقت `mosques/{mosqueId}` اور `teacherProfiles/{uid}` ایک ہی Firestore batch/transaction میں لکھنا لازمی ہے۔ اس سے استاد اگلی بار اپنے UID کے ذریعے اپنی مسجد تلاش کر سکتا ہے۔ مسجد کی منتقلی قبول کرتے وقت بھی مسجد کا `activeTeacherUid` بدلنے اور نئے استاد کا `teacherProfiles/{uid}` بنانے کا عمل ایک ہی batch میں ہونا چاہیے۔ پروفائل اکیلا بنا کر کسی مسجد پر قبضہ نہیں کیا جا سکتا؛ Rules دونوں دستاویزات کو ایک ساتھ چیک کرتے ہیں۔
 
 ## استاد کی منتقلی
 
