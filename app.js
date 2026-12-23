@@ -32,6 +32,80 @@ $('changeTeacherPhoto').onclick=()=>$('teacherPhotoInput').click();
 $('downloadTeacherPhoto').onclick=()=>{if(!db.teacherPhoto){alert('پہلے استاد کی تصویر منتخب کریں۔');return}const a=document.createElement('a');a.href=db.teacherPhoto;a.download='ustad-photo.jpg';document.body.appendChild(a);a.click();a.remove()};
 $('teacherPhotoInput').addEventListener('change',e=>{const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){alert('براہِ کرم تصویر کی فائل منتخب کریں۔');e.target.value='';return}if(file.size>8*1024*1024){alert('تصویر 8 MB سے کم ہونی چاہیے۔');e.target.value='';return}const reader=new FileReader();reader.onload=()=>{const source=new Image();source.onload=()=>{const size=240,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const ctx=canvas.getContext('2d'),side=Math.min(source.width,source.height),sx=(source.width-side)/2,sy=(source.height-side)/2;ctx.drawImage(source,sx,sy,side,side,0,0,size,size);const previousPhoto=db.teacherPhoto;db.teacherPhoto=canvas.toDataURL('image/jpeg',0.76);try{save();alert('آپ کی تصویر صرف اسی موبائل/براؤزر میں محفوظ ہوئی ہے۔')}catch(err){db.teacherPhoto=previousPhoto;renderTeacherPhoto();alert('تصویر محفوظ نہیں ہو سکی۔ باقی ریکارڈ محفوظ رکھا گیا ہے۔')}e.target.value=''};source.onerror=()=>alert('تصویر کھولی نہیں جا سکی۔');source.src=reader.result};reader.readAsDataURL(file)});
 $('removeTeacherPhoto').onclick=()=>{if(!db.teacherPhoto)return;if(confirm('کیا آپ اپنی تصویر اس موبائل سے ہٹانا چاہتے ہیں؟')){const previousPhoto=db.teacherPhoto;db.teacherPhoto='';try{save();$('teacherPhotoInput').value='';alert('صرف استاد کی تصویر ہٹا دی گئی؛ باقی ریکارڈ محفوظ ہے۔')}catch(err){db.teacherPhoto=previousPhoto;renderTeacherPhoto();alert('تصویر نہیں ہٹ سکی۔ باقی ریکارڈ محفوظ رکھا گیا ہے۔')}}};
+function showTransferMosqueId(){
+  const field=$('transferMosqueId');
+  if(field) field.value=activeMosqueId||'';
+}
+showTransferMosqueId();
+$('copyTransferMosqueId').onclick=()=>{
+  if(!activeMosqueId){$('teacherTransferStatus').textContent='پہلے فعال استاد کے اکاؤنٹ سے لاگ اِن کریں۔';return}
+  if(navigator.clipboard?.writeText){navigator.clipboard.writeText(activeMosqueId).then(()=>$('teacherTransferStatus').textContent='مسجد کا شناختی کوڈ کاپی ہو گیا۔').catch(()=>$('teacherTransferStatus').textContent='کوڈ کاپی نہیں ہوا؛ اسے خانے سے خود نقل کریں۔')}
+  else $('teacherTransferStatus').textContent='کوڈ اوپر دکھائی دے رہا ہے؛ اسے خود نقل کریں۔';
+};
+$('nominateTeacherButton').onclick=async()=>{
+  const user=window.atifFirebase?.auth?.currentUser;
+  const firestore=window.atifFirebase?.firestore;
+  const phone=normalizeIndianPhone($('nomineeTeacherPhone').value);
+  const name=$('nomineeTeacherName').value.trim();
+  if(!user?.uid||!activeMosqueId||!firestore){$('teacherTransferStatus').textContent='پہلے موجودہ فعال استاد کے محفوظ اکاؤنٹ میں لاگ اِن کریں۔';return}
+  if(!phone){$('teacherTransferStatus').textContent='نئے استاد کا درست موبائل نمبر درج کریں۔';return}
+  if(phone===user.phoneNumber){$('teacherTransferStatus').textContent='اپنا ہی نمبر دوبارہ نامزد نہیں کیا جا سکتا۔';return}
+  if(!name){$('teacherTransferStatus').textContent='نئے استاد کا نام درج کریں۔';return}
+  if(!confirm('کیا آپ اس موبائل نمبر کو اسی مسجد کا نیا استاد نامزد کرنا چاہتے ہیں؟ موجودہ استاد کی اجازت نئے استاد کے قبول کرنے تک برقرار رہے گی۔'))return;
+  const button=$('nominateTeacherButton');button.disabled=true;
+  try{
+    await firestore.collection('mosques').doc(activeMosqueId).update({
+      pendingTeacherPhone:phone,
+      transferRequestedAt:firebase.firestore.FieldValue.serverTimestamp(),
+      teacherName:name,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    $('teacherTransferStatus').textContent='نامزدگی محفوظ ہو گئی۔ مسجد کا شناختی کوڈ نئے استاد کو دیں؛ وہ اپنے OTP اکاؤنٹ سے اسے قبول کرے گا۔';
+  }catch(error){
+    console.error('Teacher nomination:',error);
+    $('teacherTransferStatus').textContent=error.code==='permission-denied'?'صرف موجودہ فعال استاد نامزدگی کر سکتا ہے۔ Firebase Rules کی اجازت چیک کریں۔':'نامزدگی محفوظ نہیں ہو سکی؛ انٹرنیٹ چیک کرکے دوبارہ کوشش کریں۔';
+  }finally{button.disabled=false}
+};
+$('acceptTeacherTransferButton').onclick=async()=>{
+  const user=window.atifFirebase?.auth?.currentUser;
+  const firestore=window.atifFirebase?.firestore;
+  const mosqueId=$('acceptTransferMosqueId').value.trim();
+  const name=$('acceptTransferTeacherName').value.trim();
+  if(!user?.uid||!user.phoneNumber){$('teacherTransferStatus').textContent='پہلے اپنے موبائل پر OTP کی تصدیق کرکے لاگ اِن کریں۔';return}
+  if(!firestore){$('teacherTransferStatus').textContent='Firebase دستیاب نہیں۔';return}
+  if(!/^[A-Za-z0-9_-]{10,80}$/.test(mosqueId)){ $('teacherTransferStatus').textContent='مسجد کا درست شناختی کوڈ درج کریں۔';return}
+  if(!name){$('teacherTransferStatus').textContent='اپنا نام درج کریں۔';return}
+  if(!confirm('کیا آپ اس مسجد کی استاد کی ذمہ داری قبول کرتے ہیں؟ قبول کرنے کے بعد سابق استاد کی ترمیمی اجازت ختم ہو جائے گی۔'))return;
+  const button=$('acceptTeacherTransferButton');button.disabled=true;
+  try{
+    const batch=firestore.batch();
+    const mosqueRef=firestore.collection('mosques').doc(mosqueId);
+    const profileRef=firestore.collection('teacherProfiles').doc(user.uid);
+    batch.update(mosqueRef,{
+      activeTeacherUid:user.uid,
+      pendingTeacherPhone:null,
+      teacherName:name,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    batch.set(profileRef,{
+      mosqueId,
+      phoneNumber:user.phoneNumber,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    await batch.commit();
+    activeMosqueId=mosqueId;
+    startMosqueRecordSync(activeMosqueId);
+    db.teacherName=name;
+    try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local display cache was not updated:',error)}
+    render();
+    showTransferMosqueId();
+    $('teacherTransferStatus').textContent='الحمدللہ! آپ نے مسجد کی ذمہ داری قبول کر لی۔ سابقہ ریکارڈ اسی مسجد میں برقرار ہے۔';
+    teacherAuthStatus('آپ اب اس مسجد کے فعال استاد ہیں۔');
+  }catch(error){
+    console.error('Accept teacher transfer:',error);
+    $('teacherTransferStatus').textContent=error.code==='permission-denied'?'یہ نامزدگی آپ کے تصدیق شدہ نمبر کے لیے نہیں، یا پہلے ہی قبول ہو چکی ہے۔':'تبدیلی مکمل نہیں ہوئی؛ مسجد شناختی کوڈ اور انٹرنیٹ چیک کریں۔';
+  }finally{button.disabled=false}
+};
 $('saveTeacherDemo').onclick=()=>{db.mosquePhone=$('mosquePhone').value.trim();db.teacherName=$('nextTeacherName').value.trim()||$('teacherName').value.trim();$('nextTeacherName').value='';save();alert('نمونہ معلومات اسی موبائل میں محفوظ ہو گئیں۔ حقیقی استاد کی تبدیلی Firebase میں محفوظ ہوگی۔')};
 // کیو آر اسکینر: یہ مقامی ڈیمو شناختی کوڈ پڑھتا ہے؛ محفوظ آن لائن تصدیق Firebase کے بعد ہوگی۔
 let cameraStream=null,scanTimer=null,detector=null,lastScan='';
