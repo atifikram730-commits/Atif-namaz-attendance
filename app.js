@@ -425,6 +425,7 @@ $('activateParentSession').onclick=async()=>{
   $('parentQrPanel').hidden=false;renderParentChildren();
   parentStatus('والدین کا محدود سیشن فعال ہے۔ محفوظ شدہ QR روابط کی دوبارہ تصدیق ہو رہی ہے۔');
   await restoreParentLinks(user.phoneNumber);
+  if(!isCurrentParentSession(user.phoneNumber))return;
   renderParentChildren();
   parentStatus('والدین کا محدود سیشن فعال ہے۔ محفوظ شدہ بچے دوبارہ لوڈ ہوگئے؛ مزید بچوں کے QR بھی شامل کر سکتے ہیں۔')
 };
@@ -476,9 +477,10 @@ $('sendParentMessage').onclick=async()=>{
     await base.collection('messages').add({
       childId:item.childId,type,text,date:new Date().toLocaleString('ur-PK'),
       attendanceDate:$('parentMessageDate').value,prayer:$('parentMessagePrayer').value,
-      phoneNumber:window.atifFirebase.auth.currentUser.phoneNumber,
+      phoneNumber:sessionPhone,
       status:'pending',createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
+    if(!isCurrentParentSession(sessionPhone))return;
     $('parentMessageText').value='';
     $('parentMessageStatus').textContent='اطلاع استاد کو بھیج دی گئی ہے۔ حاضری تبدیل نہیں ہوئی؛ استاد اس کی تصدیق کریں گے۔';
   }catch(error){
