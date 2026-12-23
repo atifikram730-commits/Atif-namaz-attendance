@@ -72,6 +72,7 @@ $('nominateTeacherButton').onclick=async()=>{
   }finally{button.disabled=false}
 };
 $('acceptTeacherTransferButton').onclick=async()=>{
+  const generation=authSessionGeneration;
   const user=window.atifFirebase?.auth?.currentUser;
   const firestore=window.atifFirebase?.firestore;
   const mosqueId=$('acceptTransferMosqueId').value.trim();
@@ -99,6 +100,7 @@ $('acceptTeacherTransferButton').onclick=async()=>{
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     await batch.commit();
+    if(generation!==authSessionGeneration||window.atifFirebase?.auth?.currentUser?.uid!==user.uid)return;
     activeMosqueId=mosqueId;
     startMosqueRecordSync(activeMosqueId);
     db.teacherName=name;
@@ -129,6 +131,7 @@ let teacherConfirmation=null;
 let teacherRecaptcha=null;
 function teacherAuthStatus(message){$('teacherAuthStatus').textContent=message}
 let activeMosqueId=null;
+let authSessionGeneration=0;
 let cloudReady=false;
 let cloudUnsubscribers=[];
 function stopMosqueRecordSync(){cloudUnsubscribers.forEach(unsub=>{try{unsub()}catch{}});cloudUnsubscribers=[];cloudReady=false}
@@ -166,10 +169,12 @@ function startMosqueRecordSync(mosqueId){
   },error=>{failSync(error,'پیغامات')}));
 }
 async function resolveTeacherMosque(user){
+  const generation=authSessionGeneration;
   const firestore=window.atifFirebase?.firestore;
   if(!firestore||!user?.uid){teacherAuthStatus('Firebase اکاؤنٹ دستیاب نہیں۔ دوبارہ لاگ اِن کریں۔');return}
   try{
     const profileSnap=await firestore.collection('teacherProfiles').doc(user.uid).get();
+    if(generation!==authSessionGeneration||window.atifFirebase?.auth?.currentUser?.uid!==user.uid)return;
     if(!profileSnap.exists){
       $('createMosquePanel').hidden=false;
       teacherAuthStatus('موبائل کی تصدیق مکمل ہے۔ اس اکاؤنٹ کے لیے ابھی مسجد رجسٹر نہیں؛ نئی مسجد کا نام درج کریں۔');
@@ -178,6 +183,7 @@ async function resolveTeacherMosque(user){
     const profile=profileSnap.data();
     if(profile.phoneNumber!==user.phoneNumber){teacherAuthStatus('اکاؤنٹ کی حفاظتی معلومات مطابقت نہیں رکھتیں۔ مدد حاصل کریں۔');return}
     const mosqueSnap=await firestore.collection('mosques').doc(profile.mosqueId).get();
+    if(generation!==authSessionGeneration||window.atifFirebase?.auth?.currentUser?.uid!==user.uid)return;
     if(!mosqueSnap.exists){teacherAuthStatus('اس استاد کی مسجد دستیاب نہیں۔ منتظم سے رابطہ کریں۔');return}
     activeMosqueId=profile.mosqueId;
     showTransferMosqueId();
@@ -299,6 +305,7 @@ $('resumeTeacherSession').onclick=()=>{
 };
 if(window.atifFirebase?.auth){
   window.atifFirebase.auth.onAuthStateChanged(user=>{
+    authSessionGeneration++;
     stopMosqueRecordSync();
     activeMosqueId=null;
     $('createMosquePanel').hidden=true;
