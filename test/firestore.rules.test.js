@@ -311,6 +311,8 @@ test("teacher can archive and restore a child without deleting attendance histor
   const childRef = doc(teacherDb, "mosques", "mosque-1", "children", "child-1");
   const attendanceRef = doc(teacherDb, "mosques", "mosque-1", "attendance", "att-1");
 
+  await assertFails(deleteDoc(childRef));
+  await assertSucceeds(getDoc(childRef));
   await assertSucceeds(updateDoc(childRef, { archived: true }));
   const archivedChild = await getDoc(childRef);
   assert.equal(archivedChild.data().archived, true);
