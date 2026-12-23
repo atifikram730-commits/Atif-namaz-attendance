@@ -6,9 +6,6 @@ on:
       - "app.js"
       - "index.html"
       - "service-worker.js"
-      - "app.js"
-      - "index.html"
-      - "service-worker.js"
       - "firestore.rules"
       - "test/**"
       - "firebase.json"
@@ -19,6 +16,9 @@ on:
       - main
       - firebase-secure-foundation
     paths:
+      - "app.js"
+      - "index.html"
+      - "service-worker.js"
       - "firestore.rules"
       - "test/**"
       - "firebase.json"
