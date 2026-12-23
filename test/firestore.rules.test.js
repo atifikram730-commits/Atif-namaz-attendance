@@ -42,7 +42,7 @@ async function seedMosqueAndChild() {
       name: "Test Mosque",
       ownerUid: "teacher-old",
       activeTeacherUid: "teacher-old",
-      pendingTeacherUid: null,
+      pendingTeacherPhone: null,
       teacherName: "Old Teacher"
     });
     await setDoc(doc(db, "mosques", "mosque-1", "children", "child-1"), {
@@ -71,7 +71,7 @@ test("first signed-in teacher can create a mosque and its child records", async 
     name: "My Mosque",
     ownerUid: "teacher-first",
     activeTeacherUid: "teacher-first",
-    pendingTeacherUid: null
+    pendingTeacherPhone: null
   }));
   await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-1"), {
     name: "Child One",
@@ -118,15 +118,15 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
   const mosqueRef = doc(oldTeacherDb, "mosques", "mosque-1");
 
   await assertSucceeds(updateDoc(mosqueRef, {
-    pendingTeacherUid: "teacher-new",
+    pendingTeacherPhone: "+919876543211",
     transferRequestedAt: serverTimestamp()
   }));
 
-  const newTeacherDb = env.authenticatedContext("teacher-new").firestore();
+  const newTeacherDb = env.authenticatedContext("teacher-new", { phone_number: "+919876543211" }).firestore();
   const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
   await assertSucceeds(updateDoc(newTeacherMosqueRef, {
     activeTeacherUid: "teacher-new",
-    pendingTeacherUid: null,
+    pendingTeacherPhone: null,
     teacherName: "New Teacher",
     updatedAt: serverTimestamp()
   }));
