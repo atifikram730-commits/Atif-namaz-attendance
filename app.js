@@ -303,7 +303,7 @@ if(window.atifFirebase?.auth){
     activeMosqueId=null;
     $('createMosquePanel').hidden=true;
     $('resumeTeacherSession').hidden=true;
-    parentSessionActive=false;$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
+    parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
     if(user?.phoneNumber){
       $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;
       teacherAuthStatus('موبائل لاگ اِن موجود ہے۔ استاد یا والدین کا کردار الگ سے منتخب کریں۔');
@@ -376,6 +376,8 @@ function saveParentLinkIds(phone){
   catch(error){console.warn('Parent QR links could not be saved locally:',error)}
 }
 async function restoreParentLinks(phone){
+  const isCurrentSession=()=>parentSessionActive&&window.atifFirebase?.auth?.currentUser?.phoneNumber===phone;
+  if(!isCurrentSession())return;
   let ids=[];
   try{ids=JSON.parse(localStorage.getItem(parentLinksStorageKey(phone))||'[]')}catch(error){console.warn('Saved parent QR links could not be read:',error)}
   if(!Array.isArray(ids))ids=[];
@@ -383,23 +385,28 @@ async function restoreParentLinks(phone){
   const retainedIds=[];
   const firestore=window.atifFirebase?.firestore;
   for(const link of ids){
+    if(!isCurrentSession())return;
     if(!link||typeof link.mosqueId!=='string'||typeof link.childId!=='string')continue;
     try{
       const mosqueRef=firestore.collection('mosques').doc(link.mosqueId);
       const childSnap=await mosqueRef.collection('children').doc(link.childId).get();
+      if(!isCurrentSession())return;
       if(!childSnap.exists)continue;
       const child=childSnap.data();
       if(!Array.isArray(child.guardianPhones)||!child.guardianPhones.includes(phone))continue;
       const attendanceSnap=await mosqueRef.collection('attendance').where('childId','==',link.childId).get();
+      if(!isCurrentSession())return;
       const attendance=attendanceSnap.docs.map(doc=>{const x=doc.data();return{date:x.date||'',prayer:x.prayer||'',status:x.status||''}});
       parentLinkedChildren.push({mosqueId:link.mosqueId,childId:link.childId,name:child.name||'طالب علم',mosqueName:'مسجد شناخت: '+link.mosqueId.slice(0,8),attendance});
       retainedIds.push({mosqueId:link.mosqueId,childId:link.childId});
     }catch(error){
+      if(!isCurrentSession())return;
       console.warn('A saved parent QR link could not be restored:',error);
       // Keep links that could not be checked due to a temporary network or service error.
       retainedIds.push({mosqueId:link.mosqueId,childId:link.childId});
     }
   }
+  if(!isCurrentSession())return;
   try{localStorage.setItem(parentLinksStorageKey(phone),JSON.stringify(retainedIds))}
   catch(error){console.warn('Parent QR links could not be updated locally:',error)}
 }
