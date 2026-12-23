@@ -329,6 +329,30 @@ test("teacher can archive and restore a child without deleting attendance histor
   await assertSucceeds(getDoc(attendanceRef));
 });
 
+test("teacher can correct a child's name while preserving attendance and parent linkage", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  const childRef = doc(teacherDb, "mosques", "mosque-1", "children", "child-1");
+  const attendanceRef = doc(teacherDb, "mosques", "mosque-1", "attendance", "att-1");
+
+  await assertSucceeds(updateDoc(childRef, { name: "Corrected Child" }));
+  const child = await getDoc(childRef);
+  assert.equal(child.data().name, "Corrected Child");
+  assert.deepEqual(child.data().guardianPhones, ["+919876543210"]);
+  await assertSucceeds(getDoc(attendanceRef));
+  await assertFails(updateDoc(childRef, { name: "" }));
+  await assertFails(updateDoc(childRef, { name: "x".repeat(81) }));
+
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const parentChild = await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  assert.equal(parentChild.data().name, "Corrected Child");
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
+});
+
 test("active teacher can create and read mosque child and attendance records", async () => {
   const db = env.authenticatedContext("teacher-cloud", { phone_number: "+919876543210" }).firestore();
   const batch = writeBatch(db);
