@@ -63,8 +63,9 @@ async function seedMosqueAndChild() {
     await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-1"), {
       childId: "child-1",
       date: "2026-12-23",
-      prayer: "Fajr",
-      present: true
+      prayer: "فجر",
+      status: "حاضر",
+      updatedAt: new Date()
     });
     await setDoc(doc(db, "mosques", "mosque-1", "children", "child-unrelated"), {
       name: "Unrelated Child",
@@ -73,8 +74,9 @@ async function seedMosqueAndChild() {
     await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-unrelated"), {
       childId: "child-unrelated",
       date: "2026-12-23",
-      prayer: "Fajr",
-      present: true
+      prayer: "فجر",
+      status: "حاضر",
+      updatedAt: new Date()
     });
   });
 }
@@ -86,7 +88,7 @@ test("unauthenticated users cannot read mosque data", async () => {
   await assertFails(getDoc(doc(db, "mosques", "mosque-1", "children", "child-1")));
   await assertFails(getDoc(doc(db, "mosques", "mosque-1", "attendance", "att-1")));
   await assertFails(setDoc(doc(db, "mosques", "mosque-1", "attendance", "anonymous-attendance"), {
-    childId: "child-1", date: "2026-12-23", prayer: "Fajr", present: true
+    childId: "child-1", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
   }));
 });
 
@@ -180,9 +182,9 @@ test("linked parent can read their child and attendance but cannot edit attendan
   )));
   const attendanceRef = doc(parentDb, "mosques", "mosque-1", "attendance", "att-1");
   await assertFails(setDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "parent-created"), {
-    childId: "child-1", date: "2026-12-23", prayer: "Zuhr", present: true
+    childId: "child-1", date: "2026-12-23", prayer: "ظہر", status: "حاضر", updatedAt: serverTimestamp()
   }));
-  await assertFails(updateDoc(attendanceRef, { present: false }));
+  await assertFails(updateDoc(attendanceRef, { status: "غیر حاضر", updatedAt: serverTimestamp() }));
   await assertFails(deleteDoc(attendanceRef));
   await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-unrelated")));
 
@@ -330,10 +332,10 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
   await assertFails(getDoc(doc(oldTeacherDb, "mosques", "mosque-1", "children", "child-1")));
   const attendanceRef = doc(oldTeacherDb, "mosques", "mosque-1", "attendance", "att-1");
   await assertFails(getDoc(attendanceRef));
-  await assertFails(updateDoc(attendanceRef, { present: false }));
+  await assertFails(updateDoc(attendanceRef, { status: "غیر حاضر", updatedAt: serverTimestamp() }));
   const newAttendanceRef = doc(newTeacherDb, "mosques", "mosque-1", "attendance", "att-1");
   await assertSucceeds(getDoc(newAttendanceRef));
-  await assertSucceeds(updateDoc(newAttendanceRef, { present: false }));
+  await assertSucceeds(updateDoc(newAttendanceRef, { status: "غیر حاضر", updatedAt: serverTimestamp() }));
 
   await assertFails(updateDoc(mosqueRef, { name: "Changed by old teacher" }));
   await assertSucceeds(updateDoc(newTeacherMosqueRef, { name: "Updated by new teacher" }));
@@ -412,6 +414,21 @@ test("active teacher can create and read mosque child and attendance records", a
   await assertSucceeds(setDoc(attendanceRef, { childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp() }));
   const readBack = await getDoc(attendanceRef);
   assert.equal(readBack.data().status, "حاضر");
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "bad-prayer"), {
+    childId: "child-cloud", date: "2026-12-23", prayer: "Unknown", status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "bad-status"), {
+    childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "unknown", updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "missing-child"), {
+    childId: "not-a-child", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "extra-field"), {
+    childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", present: true, updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "bad-date"), {
+    childId: "child-cloud", date: "2026-02-30", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
+  }));
 });
 
 test("teacher cannot save invalid guardian phone lists", async () => {
@@ -489,14 +506,16 @@ test("one verified guardian can read multiple linked siblings but not an unrelat
     await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-child-2"), {
       childId: "child-2",
       date: "2026-12-23",
-      prayer: "Zuhr",
-      present: true
+      prayer: "ظہر",
+      status: "حاضر",
+      updatedAt: new Date()
     });
     await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-child-3"), {
       childId: "child-3",
       date: "2026-12-23",
-      prayer: "Asr",
-      present: true
+      prayer: "عصر",
+      status: "حاضر",
+      updatedAt: new Date()
     });
   });
 
@@ -580,8 +599,9 @@ test("a parent cannot read child or attendance records from another mosque", asy
     await setDoc(doc(db, "mosques", "mosque-2", "attendance", "att-other"), {
       childId: "child-other",
       date: "2026-12-23",
-      prayer: "Fajr",
-      present: true
+      prayer: "فجر",
+      status: "حاضر",
+      updatedAt: new Date()
     });
   });
 
