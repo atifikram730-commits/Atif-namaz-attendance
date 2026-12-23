@@ -1,0 +1,140 @@
+import { after, before, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds
+} from "@firebase/rules-unit-testing";
+import {
+  collection,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  addDoc,
+  serverTimestamp
+} from "firebase/firestore";
+
+const projectId = "atif-namaz-hajri-rules-test";
+let env;
+
+before(async () => {
+  const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules }
+  });
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+});
+
+after(async () => {
+  await env.cleanup();
+});
+
+async function seedMosqueAndChild() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "mosques", "mosque-1"), {
+      name: "Test Mosque",
+      ownerUid: "teacher-old",
+      activeTeacherUid: "teacher-old",
+      pendingTeacherUid: null,
+      teacherName: "Old Teacher"
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "children", "child-1"), {
+      name: "Test Child",
+      guardianPhones: ["+919876543210"]
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-1"), {
+      childId: "child-1",
+      date: "2026-12-23",
+      prayer: "Fajr",
+      present: true
+    });
+  });
+}
+
+test("unauthenticated users cannot read mosque data", async () => {
+  await seedMosqueAndChild();
+  const db = env.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, "mosques", "mosque-1")));
+  await assertFails(getDoc(doc(db, "mosques", "mosque-1", "children", "child-1")));
+});
+
+test("first signed-in teacher can create a mosque and its child records", async () => {
+  const db = env.authenticatedContext("teacher-first").firestore();
+  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque"), {
+    name: "My Mosque",
+    ownerUid: "teacher-first",
+    activeTeacherUid: "teacher-first",
+    pendingTeacherUid: null
+  }));
+  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-1"), {
+    name: "Child One",
+    guardianPhones: ["+919876543210"]
+  }));
+});
+
+test("linked parent can read their child and attendance but cannot edit attendance", async () => {
+  await seedMosqueAndChild();
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
+  await assertFails(updateDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1"), {
+    present: false
+  }));
+
+  const otherParentDb = env.authenticatedContext("parent-2", {
+    phone_number: "+919999999999"
+  }).firestore();
+  await assertFails(getDoc(doc(otherParentDb, "mosques", "mosque-1", "children", "child-1")));
+});
+
+test("linked parent can submit a pending message for their child", async () => {
+  await seedMosqueAndChild();
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertSucceeds(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1",
+    phoneNumber: "+919876543210",
+    text: "Prayed at home",
+    status: "pending",
+    createdAt: serverTimestamp()
+  }));
+});
+
+test("teacher transfer preserves mosque record and removes old teacher edit access", async () => {
+  await seedMosqueAndChild();
+  const oldTeacherDb = env.authenticatedContext("teacher-old").firestore();
+  const mosqueRef = doc(oldTeacherDb, "mosques", "mosque-1");
+
+  await assertSucceeds(updateDoc(mosqueRef, {
+    pendingTeacherUid: "teacher-new",
+    transferRequestedAt: serverTimestamp()
+  }));
+
+  const newTeacherDb = env.authenticatedContext("teacher-new").firestore();
+  const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
+  await assertSucceeds(updateDoc(newTeacherMosqueRef, {
+    activeTeacherUid: "teacher-new",
+    pendingTeacherUid: null,
+    teacherName: "New Teacher",
+    updatedAt: serverTimestamp()
+  }));
+
+  await assertFails(updateDoc(mosqueRef, { name: "Changed by old teacher" }));
+  await assertSucceeds(updateDoc(newTeacherMosqueRef, { name: "Updated by new teacher" }));
+
+  const child = await getDoc(doc(newTeacherDb, "mosques", "mosque-1", "children", "child-1"));
+  assert.equal(child.exists(), true);
+  assert.equal(child.data().name, "Test Child");
+});
