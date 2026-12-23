@@ -11,7 +11,7 @@ service cloud.firestore {
     }
 
     function isActiveTeacher(mosqueId) {
-      return signedIn()
+      return hasVerifiedPhone()
         && mosqueData(mosqueId).activeTeacherUid == request.auth.uid;
     }
 
@@ -31,7 +31,7 @@ service cloud.firestore {
 
     match /mosques/{mosqueId} {
       // The first verified teacher creates the mosque record.
-      allow create: if signedIn()
+      allow create: if hasVerifiedPhone()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.activeTeacherUid == request.auth.uid
         && request.resource.data.pendingTeacherPhone == null;
