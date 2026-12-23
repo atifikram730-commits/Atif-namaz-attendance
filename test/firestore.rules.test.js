@@ -340,3 +340,27 @@ test("parent messages must belong to a linked child and verified phone", async (
     createdAt: serverTimestamp()
   }));
 });
+
+
+test("one verified guardian can read multiple linked siblings but not an unrelated child", async () => {
+  await seedMosqueAndChild();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "mosques", "mosque-1", "children", "child-2"), {
+      name: "Sibling Child",
+      guardianPhones: ["+919876543210", "+919876543211"]
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "children", "child-3"), {
+      name: "Unrelated Child",
+      guardianPhones: ["+919999999999"]
+    });
+  });
+
+  const parentDb = env.authenticatedContext("parent-siblings", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-2")));
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-3")));
+});
