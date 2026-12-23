@@ -316,6 +316,9 @@ if(window.atifFirebase?.auth){
 }
 let parentConfirmation=null,parentRecaptcha=null,parentSessionActive=false,parentLinkedChildren=[];
 function parentStatus(message){$('parentAuthStatus').textContent=message}
+function isCurrentParentSession(phone){
+  return parentSessionActive&&!!phone&&window.atifFirebase?.auth?.currentUser?.phoneNumber===phone;
+}
 function renderParentChildren(){
   const el=$('parentChildrenPreview');el.innerHTML='';
   const messageSelect=$('parentMessageChild');
@@ -430,21 +433,25 @@ $('addParentQr').onclick=async()=>{
   const raw=$('parentQrToken').value.trim(),parts=raw.split(':');
   if(parts.length!==3||parts[0]!=='ATIF-CHILD'||!parts[1]||!parts[2]){parentStatus('درست مسجد والا بچے کا QR کوڈ درج کریں۔');return}
   if(parentLinkedChildren.some(x=>x.mosqueId===parts[1]&&x.childId===parts[2])){parentStatus('یہ بچہ پہلے ہی شامل ہے۔');return}
+  const sessionPhone=window.atifFirebase.auth.currentUser?.phoneNumber;
+  if(!isCurrentParentSession(sessionPhone)){parentStatus('والدین کا سیشن ختم ہو چکا ہے؛ دوبارہ OTP تصدیق کریں۔');return}
   $('addParentQr').disabled=true;
   try{
     const firestore=window.atifFirebase.firestore;
     const mosqueRef=firestore.collection('mosques').doc(parts[1]);
     const childRef=mosqueRef.collection('children').doc(parts[2]);
     const childSnap=await childRef.get();
+    if(!isCurrentParentSession(sessionPhone))return;
     if(!childSnap.exists)throw new Error('QR_NOT_FOUND');
     const child=childSnap.data();
-    if(!Array.isArray(child.guardianPhones)||!child.guardianPhones.includes(window.atifFirebase.auth.currentUser.phoneNumber))throw new Error('NOT_LINKED');
+    if(!Array.isArray(child.guardianPhones)||!child.guardianPhones.includes(sessionPhone))throw new Error('NOT_LINKED');
     // Parents cannot read the mosque document; show a short opaque mosque ID instead.
     const mosqueName='مسجد شناخت: '+parts[1].slice(0,8);
     const attendanceSnap=await mosqueRef.collection('attendance').where('childId','==',parts[2]).get();
+    if(!isCurrentParentSession(sessionPhone))return;
     const attendance=attendanceSnap.docs.map(doc=>{const x=doc.data();return{date:x.date||'',prayer:x.prayer||'',status:x.status||''}});
     parentLinkedChildren.push({mosqueId:parts[1],childId:parts[2],name:child.name||'طالب علم',mosqueName,attendance});
-    saveParentLinkIds(window.atifFirebase.auth.currentUser.phoneNumber);
+    saveParentLinkIds(sessionPhone);
     $('parentQrToken').value='';renderParentChildren();
     parentStatus('بچہ محفوظ طریقے سے منسلک ہوگیا۔ اسی نمبر کے دوسرے بچوں کے QR بھی شامل کر سکتے ہیں۔')
   }catch(error){
@@ -454,6 +461,8 @@ $('addParentQr').onclick=async()=>{
 };
 $('sendParentMessage').onclick=async()=>{
   if(!parentSessionActive){$('parentMessageStatus').textContent='پہلے والدین کا محدود اکاؤنٹ فعال کریں۔';return}
+  const sessionPhone=window.atifFirebase.auth.currentUser?.phoneNumber;
+  if(!isCurrentParentSession(sessionPhone)){$('parentMessageStatus').textContent='والدین کا سیشن ختم ہو چکا ہے؛ دوبارہ OTP تصدیق کریں۔';return}
   const selected=$('parentMessageChild').value,parts=selected.split('|');
   const item=parentLinkedChildren.find(x=>x.mosqueId===parts[0]&&x.childId===parts[1]);
   const text=$('parentMessageText').value.trim(),type=$('parentMessageType').value;
