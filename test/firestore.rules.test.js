@@ -560,3 +560,39 @@ test("mosque records cannot be deleted and unauthenticated users cannot create t
   }).firestore();
   await assertFails(deleteDoc(doc(teacherDb, "mosques", "mosque-1")));
 });
+
+test("a parent cannot read child or attendance records from another mosque", async () => {
+  await seedMosqueAndChild();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "mosques", "mosque-2"), {
+      name: "Other Mosque",
+      ownerUid: "teacher-other",
+      activeTeacherUid: "teacher-other",
+      pendingTeacherPhone: null,
+      pendingTeacherName: null,
+      teacherName: "Other Teacher"
+    });
+    await setDoc(doc(db, "mosques", "mosque-2", "children", "child-other"), {
+      name: "Other Mosque Child",
+      guardianPhones: ["+919999999999"]
+    });
+    await setDoc(doc(db, "mosques", "mosque-2", "attendance", "att-other"), {
+      childId: "child-other",
+      date: "2026-12-23",
+      prayer: "Fajr",
+      present: true
+    });
+  });
+
+  const parentDb = env.authenticatedContext("parent-mosque-one", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-2", "children", "child-other")));
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-2", "attendance", "att-other")));
+  await assertFails(getDocs(query(
+    collection(parentDb, "mosques", "mosque-2", "attendance"),
+    where("childId", "==", "child-other")
+  )));
+});
