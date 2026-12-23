@@ -41,8 +41,63 @@ function handleScannedCode(raw){const prefix='ATIF-DEMO:';if(raw.startsWith(pref
 $('openLink').onclick=()=>{const value=$('manualLink').value.trim();try{const u=new URL(value);if(!['http:','https:'].includes(u.protocol))throw Error();window.open(u.href,'_blank','noopener')}catch{$('scanStatus').textContent='درست ویب لنک درج کریں، مثلاً https://example.com'}};
 function renderMessages(){pruneExpiredMessages(true);const sel=$('messageStudent'),old=sel.value;sel.innerHTML='<option value="">طالب علم منتخب کریں</option>'+db.students.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');if(db.students.some(s=>s.id===old))sel.value=old;const el=$('messageList');el.innerHTML='';(db.messages||[]).slice().reverse().forEach(m=>{const s=db.students.find(x=>x.id===m.studentId);const d=document.createElement('div');d.className='message-item';d.innerHTML=`<strong>${esc(s?.name||'نامعلوم طالب علم')} — ${esc(m.type)}</strong><p>${esc(m.text)}</p><small>${esc(m.date)}</small>`;el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی پیغام موجود نہیں۔</div>'}
 function renderParentPreview(){const el=$('parentChildrenPreview');el.innerHTML='';if(!db.students.length){el.innerHTML='<div class="muted">بچے شامل کرنے کے بعد یہاں منسلک بچوں کی رپورٹ کا نمونہ دکھے گا۔</div>';return}db.students.forEach(s=>{const d=document.createElement('div');d.className='student-item';d.innerHTML=`<strong>${esc(s.name)}</strong><span class="muted">الگ رپورٹ</span>`;el.append(d)})}
-$('mosqueLoginDemo').onclick=()=>alert('یہ لاگ اِن اسکرین کا نمونہ ہے۔ حقیقی OTP Firebase جوڑنے کے بعد فعال ہوگا۔');
-$('parentLoginDemo').onclick=()=>alert('والدین کا OTP لاگ اِن Firebase کے بعد فعال ہوگا۔ ایک نمبر سے متعدد بچوں کی لنکنگ رکھی جائے گی۔');
+// حقیقی استاد OTP لاگ اِن: SMS صرف استاد کے بٹن دبانے پر بھیجا جاتا ہے۔
+let teacherConfirmation=null;
+let teacherRecaptcha=null;
+function teacherAuthStatus(message){$('teacherAuthStatus').textContent=message}
+function normalizeIndianPhone(value){
+  let phone=String(value||'').replace(/[\\s()-]/g,'');
+  if(/^\\d{10}$/.test(phone)) phone='+91'+phone;
+  else if(/^91\\d{10}$/.test(phone)) phone='+'+phone;
+  return /^\\+[1-9]\\d{7,14}$/.test(phone)?phone:null;
+}
+$('mosqueLoginDemo').onclick=async()=>{
+  const auth=window.atifFirebase?.auth;
+  if(!auth){teacherAuthStatus('Firebase شروع نہیں ہوا۔ انٹرنیٹ اور صفحہ دوبارہ لوڈ ہونے کی جانچ کریں۔');return}
+  const phone=normalizeIndianPhone($('mosqueLoginPhone').value);
+  if(!phone){teacherAuthStatus('درست موبائل نمبر درج کریں۔ مثال: +919876543210');return}
+  $('mosqueLoginDemo').disabled=true;
+  teacherAuthStatus('محفوظ تصدیق تیار ہو رہی ہے…');
+  try{
+    if(teacherRecaptcha){try{teacherRecaptcha.clear()}catch{}teacherRecaptcha=null}
+    teacherRecaptcha=new firebase.auth.RecaptchaVerifier('recaptcha-container',{size:'normal'});
+    await teacherRecaptcha.render();
+    teacherConfirmation=await auth.signInWithPhoneNumber(phone,teacherRecaptcha);
+    $('teacherOtpWrap').hidden=false;
+    $('verifyTeacherOtp').hidden=false;
+    $('mosqueLoginPhone').value=phone;
+    teacherAuthStatus('OTP بھیج دیا گیا ہے۔ SMS میں موصولہ 6 ہندسوں کا کوڈ درج کریں۔');
+  }catch(error){
+    console.error('Teacher phone OTP:',error);
+    const messages={
+      'auth/invalid-phone-number':'موبائل نمبر درست نہیں ہے۔',
+      'auth/too-many-requests':'بہت زیادہ کوششیں ہوئیں۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
+      'auth/quota-exceeded':'آج کی SMS حد پوری ہو گئی ہے۔',
+      'auth/unauthorized-domain':'یہ ویب سائٹ Firebase کے Authorized domains میں شامل نہیں۔'
+    };
+    teacherAuthStatus(messages[error.code]||'OTP نہیں بھیجا جا سکا۔ Firebase Auth کی ترتیب اور انٹرنیٹ چیک کریں۔');
+    if(teacherRecaptcha){try{teacherRecaptcha.clear()}catch{}teacherRecaptcha=null}
+  }finally{$('mosqueLoginDemo').disabled=false}
+};
+$('verifyTeacherOtp').onclick=async()=>{
+  const code=$('teacherOtpCode').value.trim();
+  if(!teacherConfirmation){teacherAuthStatus('پہلے OTP حاصل کریں۔');return}
+  if(!/^\\d{6}$/.test(code)){teacherAuthStatus('6 ہندسوں کا OTP درج کریں۔');return}
+  $('verifyTeacherOtp').disabled=true;
+  try{
+    const result=await teacherConfirmation.confirm(code);
+    const user=result.user;
+    $('teacherOtpWrap').hidden=true;
+    $('verifyTeacherOtp').hidden=true;
+    $('teacherOtpCode').value='';
+    teacherConfirmation=null;
+    teacherAuthStatus('استاد کی شناخت کامیاب: '+(user.phoneNumber||'موبائل تصدیق شدہ')+'۔ اگلا مرحلہ مسجد اکاؤنٹ سے جوڑنا ہے۔');
+  }catch(error){
+    console.error('Teacher OTP verification:',error);
+    teacherAuthStatus(error.code==='auth/invalid-verification-code'?'OTP درست نہیں۔ دوبارہ چیک کریں۔':'OTP کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔');
+  }finally{$('verifyTeacherOtp').disabled=false}
+};
+$('parentLoginDemo').onclick=()=>teacherAuthStatus('والدین کا الگ OTP اور صرف منسلک بچوں تک رسائی اگلے مرحلے میں بنائی جائے گی۔');
 $('sendDemoMessage').onclick=()=>{const studentId=$('messageStudent').value,text=$('messageText').value.trim();if(!studentId||!text){alert('طالب علم اور پیغام دونوں درج کریں۔');return}db.messages=db.messages||[];db.messages.push({studentId,type:$('messageType').value,text,date:new Date().toLocaleString('ur-PK'),createdAt:Date.now()});$('messageText').value='';save();renderMessages();alert('نمونہ پیغام محفوظ ہوگیا۔ یہ ابھی صرف اسی موبائل میں ہے۔')};
 function renderFeedback(){const el=$('feedbackList');if(!el)return;el.innerHTML='';(db.feedback||[]).slice().reverse().forEach(item=>{const d=document.createElement('div');d.className='message-item';d.innerHTML=`<strong>${esc(item.type)}</strong><p>${esc(item.text)}</p><small>${esc(item.date)}</small>`;el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی رائے محفوظ نہیں۔</div>'}
 $('feedbackForm').addEventListener('submit',e=>{e.preventDefault();const text=$('feedbackText').value.trim();if(!text)return;db.feedback=db.feedback||[];db.feedback.push({type:$('feedbackType').value,text,date:new Date().toLocaleString('ur-PK')});$('feedbackText').value='';save();renderFeedback();alert('آپ کی رائے اس موبائل میں محفوظ ہوگئی۔ آن لائن بھیجنے کی سہولت Firebase کے بعد فعال ہوگی۔')});
