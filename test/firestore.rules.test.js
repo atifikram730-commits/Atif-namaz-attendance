@@ -47,6 +47,7 @@ async function seedMosqueAndChild() {
       ownerUid: "teacher-old",
       activeTeacherUid: "teacher-old",
       pendingTeacherPhone: null,
+      pendingTeacherName: null,
       teacherName: "Old Teacher"
     });
     await setDoc(doc(db, "teacherProfiles", "teacher-old"), {
@@ -208,8 +209,11 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
 
   await assertSucceeds(updateDoc(mosqueRef, {
     pendingTeacherPhone: "+919876543211",
+    pendingTeacherName: "New Teacher",
     transferRequestedAt: serverTimestamp()
   }));
+  const beforeAcceptance = await getDoc(mosqueRef);
+  assert.equal(beforeAcceptance.data().teacherName, "Old Teacher");
 
   const newTeacherDb = env.authenticatedContext("teacher-new", { phone_number: "+919876543211" }).firestore();
   const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
@@ -217,6 +221,7 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
   transferBatch.update(newTeacherMosqueRef, {
     activeTeacherUid: "teacher-new",
     pendingTeacherPhone: null,
+    pendingTeacherName: null,
     teacherName: "New Teacher",
     updatedAt: serverTimestamp()
   });
