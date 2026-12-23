@@ -197,7 +197,7 @@ test("parents cannot approve their own notice but the active teacher can confirm
     status: "pending", createdAt: serverTimestamp()
   }));
   await assertFails(updateDoc(messageRef, { status: "confirmed" }));
-  const teacherDb = env.authenticatedContext("teacher-1", { phone_number: "+919876543211" }).firestore();
+  const teacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
   await assertSucceeds(updateDoc(doc(teacherDb, "mosques", "mosque-1", "messages", "parent-notice"), { status: "confirmed" }));
 });
 
