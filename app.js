@@ -46,10 +46,10 @@ let teacherConfirmation=null;
 let teacherRecaptcha=null;
 function teacherAuthStatus(message){$('teacherAuthStatus').textContent=message}
 function normalizeIndianPhone(value){
-  let phone=String(value||'').replace(/[\\s()-]/g,'');
-  if(/^\\d{10}$/.test(phone)) phone='+91'+phone;
-  else if(/^91\\d{10}$/.test(phone)) phone='+'+phone;
-  return /^\\+[1-9]\\d{7,14}$/.test(phone)?phone:null;
+  let phone=String(value||'').replace(/[\s()-]/g,'');
+  if(/^\d{10}$/.test(phone)) phone='+91'+phone;
+  else if(/^91\d{10}$/.test(phone)) phone='+'+phone;
+  return /^\+[1-9]\d{7,14}$/.test(phone)?phone:null;
 }
 $('mosqueLoginDemo').onclick=async()=>{
   const auth=window.atifFirebase?.auth;
@@ -82,7 +82,7 @@ $('mosqueLoginDemo').onclick=async()=>{
 $('verifyTeacherOtp').onclick=async()=>{
   const code=$('teacherOtpCode').value.trim();
   if(!teacherConfirmation){teacherAuthStatus('پہلے OTP حاصل کریں۔');return}
-  if(!/^\\d{6}$/.test(code)){teacherAuthStatus('6 ہندسوں کا OTP درج کریں۔');return}
+  if(!/^\d{6}$/.test(code)){teacherAuthStatus('6 ہندسوں کا OTP درج کریں۔');return}
   $('verifyTeacherOtp').disabled=true;
   try{
     const result=await teacherConfirmation.confirm(code);
