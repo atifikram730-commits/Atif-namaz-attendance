@@ -104,7 +104,7 @@ $('acceptTeacherTransferButton').onclick=async()=>{
     teacherAuthStatus('آپ اب اس مسجد کے فعال استاد ہیں۔');
   }catch(error){
     console.error('Accept teacher transfer:',error);
-    $('teacherTransferStatus').textContent=error.code==='permission-denied'?'یہ نامزدگی آپ کے تصدیق شدہ نمبر کے لیے نہیں، یا پہلے ہی قبول ہو چکی ہے۔':'تبدیلی مکمل نہیں ہوئی؛ مسجد شناختی کوڈ اور انٹرنیٹ چیک کریں۔';
+    $('teacherTransferStatus').textContent=error.code==='permission-denied'?'نمبر کی نامزدگی یا نام درست نہیں، یا یہ پہلے ہی قبول ہو چکی ہے۔ اپنا وہی نام درج کریں جو موجودہ استاد نے نامزدگی میں لکھا تھا۔':'تبدیلی مکمل نہیں ہوئی؛ مسجد شناختی کوڈ اور انٹرنیٹ چیک کریں۔';
   }finally{button.disabled=false}
 };
 $('saveTeacherDemo').onclick=()=>{db.mosquePhone=$('mosquePhone').value.trim();db.teacherName=$('nextTeacherName').value.trim()||$('teacherName').value.trim();$('nextTeacherName').value='';save();alert('نمونہ معلومات اسی موبائل میں محفوظ ہو گئیں۔ حقیقی استاد کی تبدیلی Firebase میں محفوظ ہوگی۔')};
