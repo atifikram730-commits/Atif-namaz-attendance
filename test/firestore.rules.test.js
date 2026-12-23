@@ -13,7 +13,8 @@ import {
   setDoc,
   updateDoc,
   addDoc,
-  serverTimestamp
+  serverTimestamp,
+  writeBatch
 } from "firebase/firestore";
 
 const projectId = "atif-namaz-hajri-rules-test";
@@ -45,6 +46,11 @@ async function seedMosqueAndChild() {
       pendingTeacherPhone: null,
       teacherName: "Old Teacher"
     });
+    await setDoc(doc(db, "teacherProfiles", "teacher-old"), {
+      mosqueId: "mosque-1",
+      phoneNumber: "+919876543212",
+      createdAt: new Date()
+    });
     await setDoc(doc(db, "mosques", "mosque-1", "children", "child-1"), {
       name: "Test Child",
       guardianPhones: ["+919876543210"]
@@ -67,12 +73,20 @@ test("unauthenticated users cannot read mosque data", async () => {
 
 test("first signed-in teacher can create a mosque and its child records", async () => {
   const db = env.authenticatedContext("teacher-first", { phone_number: "+919876543210" }).firestore();
-  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque"), {
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", "new-mosque"), {
     name: "My Mosque",
     ownerUid: "teacher-first",
     activeTeacherUid: "teacher-first",
     pendingTeacherPhone: null
-  }));
+  });
+  batch.set(doc(db, "teacherProfiles", "teacher-first"), {
+    mosqueId: "new-mosque",
+    phoneNumber: "+919876543210",
+    createdAt: serverTimestamp()
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(doc(db, "teacherProfiles", "teacher-first")));
   await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-1"), {
     name: "Child One",
     guardianPhones: ["+919876543210"]
@@ -136,12 +150,21 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
 
   const newTeacherDb = env.authenticatedContext("teacher-new", { phone_number: "+919876543211" }).firestore();
   const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
-  await assertSucceeds(updateDoc(newTeacherMosqueRef, {
+  const transferBatch = writeBatch(newTeacherDb);
+  transferBatch.update(newTeacherMosqueRef, {
     activeTeacherUid: "teacher-new",
     pendingTeacherPhone: null,
     teacherName: "New Teacher",
     updatedAt: serverTimestamp()
-  }));
+  });
+  transferBatch.set(doc(newTeacherDb, "teacherProfiles", "teacher-new"), {
+    mosqueId: "mosque-1",
+    phoneNumber: "+919876543211",
+    createdAt: serverTimestamp()
+  });
+  await assertSucceeds(transferBatch.commit());
+  await assertSucceeds(getDoc(doc(newTeacherDb, "teacherProfiles", "teacher-new")));
+  await assertFails(getDoc(doc(oldTeacherDb, "teacherProfiles", "teacher-old")));
 
   await assertFails(updateDoc(mosqueRef, { name: "Changed by old teacher" }));
   await assertSucceeds(updateDoc(newTeacherMosqueRef, { name: "Updated by new teacher" }));
