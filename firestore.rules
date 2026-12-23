@@ -109,7 +109,6 @@ service cloud.firestore {
         && data.attendanceDate is string
         && (data.attendanceDate == ''
           || data.attendanceDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}
-    match /teacherProfiles/{uid} {
       // A teacher may read only their own minimal lookup profile.
       // The mosque document itself remains readable only by its active teacher.
       allow read: if signedIn() && request.auth.uid == uid;
