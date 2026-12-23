@@ -63,7 +63,9 @@
       <form id="studentForm" class="panel form-grid">
         <label>بچے کا پورا نام<input id="studentName" required maxlength="80" placeholder="مثلاً محمد فیض آصف"></label>
         <label>والد کا نام<input id="fatherName" maxlength="80" placeholder="والد کا نام"></label>
-        <label>سرپرست کا رابطہ نمبر<input id="parentPhone" inputmode="tel" maxlength="16" placeholder="OTP تصدیق ابھی فعال نہیں"></label>
+        <label>پہلے سرپرست کا موبائل نمبر (اختیاری)<input id="parentPhone" inputmode="tel" maxlength="16" placeholder="مثلاً 9876543210"></label>
+        <label>دوسرے سرپرست کا موبائل نمبر (اختیاری)<input id="parentPhone2" inputmode="tel" maxlength="16" placeholder="دوسرا نمبر، اگر ہو"></label>
+        <p class="muted">زیادہ سے زیادہ دو نمبر درج کریں۔ نمبر صرف فارمیٹ کے مطابق محفوظ ہوں گے؛ والدین کی رسائی تبھی ملے گی جب وہ اپنے نمبر پر OTP سے لاگ اِن کریں گے۔</p>
         <button class="primary" type="submit">طالب علم شامل کریں اور QR بنائیں</button>
       </form>
       <div class="list-heading"><h3>درج شدہ طلبہ</h3><span id="studentCount">0 / 50</span></div>
@@ -148,7 +150,7 @@
         <label>پیغام کی قسم<select id="messageType"><option>چھٹی / غیر حاضری کی اطلاع</option><option>گھر میں نماز ادا کرنے کی اطلاع</option><option>دوسری مسجد میں نماز ادا کرنے کی اطلاع</option><option>عام پیغام</option></select></label>
         <label>تفصیل<textarea id="messageText" rows="3" placeholder="اپنا پیغام لکھیں"></textarea></label>
         <button id="sendDemoMessage" class="primary" type="button">نمونہ پیغام محفوظ کریں</button>
-        <p class="muted">یہ صرف اس موبائل پر پیغام کا نمونہ ہے۔ حقیقی والدین کے پیغامات Firebase کے بعد منسلک ہوں گے۔</p>
+        <p class="muted">استاد کے پیغامات مسجد کے Firebase ریکارڈ میں محفوظ ہوتے ہیں۔ والدین کے اپنے OTP پیغامات اگلے مرحلے میں فعال ہوں گے۔</p>
       </div>
       <div class="list-heading"><h3>موصولہ پیغامات</h3></div><div id="messageList" class="student-list"></div>
     </section>
