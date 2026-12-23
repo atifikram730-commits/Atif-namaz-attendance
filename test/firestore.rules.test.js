@@ -10,6 +10,9 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
+  query,
+  where,
   setDoc,
   updateDoc,
   addDoc,
@@ -153,7 +156,12 @@ test("linked parent can read their child and attendance but cannot edit attendan
   }).firestore();
 
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1")));
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
+  await assertSucceeds(getDocs(query(
+    collection(parentDb, "mosques", "mosque-1", "attendance"),
+    where("childId", "==", "child-1")
+  )));
   await assertFails(updateDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1"), {
     present: false
   }));
