@@ -16,16 +16,15 @@
       <h1>عاطف نماز حاضری</h1>
       <p id="mosqueHeader">مسجد کا نام درج کریں</p>
     </div>
-    <span class="demo-tag">نسخہ نمبر 2 — ابتدائی نمونہ</span>
+    <span class="demo-tag">Firebase تیاری اور حفاظتی جانچ</span>
   </header>
 
   <main>
     <section id="firebaseStatus" class="notice" aria-live="polite">Firebase سے رابطہ چیک ہو رہا ہے…</section>
     <section class="notice">
       <strong>اہم وضاحت:</strong>
-      یہ ابتدائی نمونہ ہے۔ اس میں درج معلومات اسی براؤزر/موبائل میں محفوظ ہوتی ہیں۔
-      حقیقی OTP، محفوظ آن لائن ڈیٹابیس، والدین کے موبائل پر ہم وقت ریکارڈ اور حقیقی اطلاعات
-      فعال کرنے سے پہلے سرور اور تصدیق کا نظام جوڑنا ضروری ہے۔
+      یہ تعمیراتی ورژن ہے۔ استاد اور والدین کے OTP، مسجد کے الگ ریکارڈ، حاضری کی ہم وقت کاری اور والدین کی محدود رسائی کے لیے Firebase انضمام کوڈ شامل ہے۔
+      تاہم Firestore کے حفاظتی قواعد کی حتمی جانچ اور مجاز اشاعت، پھر ایپ کی تعیناتی مکمل ہونے تک حقیقی بچوں کا ڈیٹا درج نہ کریں۔ استاد کی تصویر اور فیڈبیک فی الحال اسی موبائل میں محفوظ ہوتے ہیں۔
     </section>
 
     <nav class="tabs" aria-label="مرکزی مینو">
@@ -114,7 +113,7 @@
     </section>
 
     <section id="accounts" class="view">
-      <div class="section-heading"><div><h2>مسجد اور والدین کا لاگ اِن</h2><p>لاگ اِن اسکرین کا پیشگی نمونہ</p></div></div>
+      <div class="section-heading"><div><h2>مسجد اور والدین کا لاگ اِن</h2><p>استاد اور والدین کے الگ محفوظ لاگ اِن</p></div></div>
       <div class="panel form-grid">
         <h3>مسجد / استاد کا لاگ اِن</h3>
         <label>مسجد کا رجسٹرڈ موبائل نمبر<input id="mosqueLoginPhone" inputmode="tel" placeholder="موبائل نمبر"></label>
@@ -183,7 +182,7 @@
     </section>
 
     <section id="messages" class="view">
-      <div class="section-heading"><div><h2>والدین کے پیغامات</h2><p>والدین کی اطلاع اور پیغام کا نمونہ</p></div></div>
+      <div class="section-heading"><div><h2>والدین کے پیغامات</h2><p>والدین کی اطلاع اور استاد کی تصدیق</p></div></div>
       <div class="panel form-grid">
         <label>بچے کا نام<select id="messageStudent"><option value="">طالب علم منتخب کریں</option></select></label>
         <label>پیغام کی قسم<select id="messageType"><option>چھٹی / غیر حاضری کی اطلاع</option><option>گھر میں نماز ادا کرنے کی اطلاع</option><option>دوسری مسجد میں نماز ادا کرنے کی اطلاع</option><option>عام پیغام</option></select></label>
@@ -232,7 +231,7 @@
         <label>موجودہ استاد کا نام<input id="teacherName" placeholder="استاد کا نام"></label>
         <label>نئے استاد کا نام (تبدیلی کے وقت)<input id="nextTeacherName" placeholder="نئے استاد کا نام"></label>
         <button id="saveTeacherDemo" class="secondary" type="button">نمونہ معلومات محفوظ کریں</button>
-        <p class="muted">اصل الگ مسجد لاگ اِن، استاد کی تبدیلی اور اسی مسجد کا پرانا ریکارڈ برقرار رکھنا سرور کی اجازتوں سے Firebase میں نافذ ہوگا۔ یہ خانے ابھی صرف نمونہ ہیں۔</p>
+        <p class="muted">یہ اضافی معلوماتی خانے مقامی نمونے کے لیے ہیں۔ اصل استاد لاگ اِن اور استاد کی محفوظ تبدیلی اوپر لاگ اِن حصے میں Firebase کے ذریعے چلتی ہے۔</p>
       </div>
       <div class="panel">
         <h3>اہم حفاظتی اصول</h3>
@@ -261,12 +260,12 @@
       <p id="qrSerial"></p>
       <p id="qrMosque"></p>
     </div>
-    <p class="muted small">یہ نمونہ QR ایک مقامی شناختی کوڈ بناتا ہے۔ حقیقی والدین لنک کے لیے محفوظ سرور سے تصدیق شدہ لنک درکار ہوگا۔</p>
+    <p class="muted small">آن لائن استاد کے اکاؤنٹ میں QR مسجد اور بچے کی شناخت رکھتا ہے؛ اس میں بچے کا نام یا فون نمبر شامل نہیں۔ آف لائن نمونہ QR صرف مقامی جانچ کے لیے ہے۔</p>
     <button id="printQr" class="primary full">QR کارڈ پرنٹ کریں</button>
   </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <!-- Firebase compat SDK: initialization only; Firestore rules remain closed until secure roles are deployed. -->
+  <!-- Firebase compat SDK; Firestore access depends on the separately reviewed and deployed security rules. -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
