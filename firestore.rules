@@ -188,7 +188,9 @@ service cloud.firestore {
         allow read: if isActiveTeacher(mosqueId)
           || (resource.data.childId is string
             && isLinkedParent(mosqueId, resource.data.childId));
-        allow create, update, delete: if isActiveTeacher(mosqueId);
+        allow create, update: if isActiveTeacher(mosqueId)
+          && hasValidAttendance(request.resource.data, mosqueId);
+        allow delete: if isActiveTeacher(mosqueId);
       }
 
       match /messages/{messageId} {
