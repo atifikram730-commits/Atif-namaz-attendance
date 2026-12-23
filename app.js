@@ -57,7 +57,7 @@ $('nominateTeacherButton').onclick=async()=>{
     await firestore.collection('mosques').doc(activeMosqueId).update({
       pendingTeacherPhone:phone,
       transferRequestedAt:firebase.firestore.FieldValue.serverTimestamp(),
-      teacherName:name,
+      pendingTeacherName:name,
       updatedAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     $('teacherTransferStatus').textContent='نامزدگی محفوظ ہو گئی۔ مسجد کا شناختی کوڈ نئے استاد کو دیں؛ وہ اپنے OTP اکاؤنٹ سے اسے قبول کرے گا۔';
@@ -84,6 +84,7 @@ $('acceptTeacherTransferButton').onclick=async()=>{
     batch.update(mosqueRef,{
       activeTeacherUid:user.uid,
       pendingTeacherPhone:null,
+      pendingTeacherName:null,
       teacherName:name,
       updatedAt:firebase.firestore.FieldValue.serverTimestamp()
     });
