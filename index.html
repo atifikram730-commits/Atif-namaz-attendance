@@ -133,9 +133,20 @@
       <div class="panel form-grid">
         <h3>والدین / سرپرست کا لاگ اِن</h3>
         <label>سرپرست کا موبائل نمبر<input id="parentLoginPhone" inputmode="tel" placeholder="سرپرست کا موبائل نمبر"></label>
-        <button id="parentLoginDemo" class="secondary" type="button" disabled>والدین کا OTP — اگلے مرحلے میں</button>
-        <p class="muted">ایک ہی موبائل نمبر سے دو، تین، چار یا مزید منسلک بچوں کی الگ الگ رپورٹس دیکھی جا سکیں گی۔ والدین کو حاضری بدلنے کا اختیار نہیں ہوگا۔</p>
-        <h3>منسلک بچوں کی رپورٹ کا نمونہ</h3>
+        <button id="parentLoginDemo" class="secondary" type="button">والدین کو OTP بھیجیں</button>
+        <div id="parent-recaptcha-container"></div>
+        <label id="parentOtpWrap" hidden>موصولہ OTP درج کریں<input id="parentOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ہندسوں کا کوڈ"></label>
+        <button id="verifyParentOtp" class="secondary" type="button" hidden>والدین کے OTP کی تصدیق کریں</button>
+        <button id="activateParentSession" class="primary" type="button" hidden>والدین کا محدود اکاؤنٹ فعال کریں</button>
+        <p id="parentAuthStatus" class="muted" aria-live="polite">والدین اپنے نمبر سے OTP حاصل کریں۔</p>
+        <div id="parentQrPanel" hidden class="panel form-grid">
+          <h3>بچے کا مسجد والا QR شامل کریں</h3>
+          <label>QR میں موجود کوڈ درج کریں<input id="parentQrToken" autocomplete="off" placeholder="ATIF-CHILD:مسجد-ID:بچہ-ID"></label>
+          <button id="addParentQr" class="secondary" type="button">بچہ منسلک کریں</button>
+          <p class="muted">QR کوڈ مسجد کے استاد سے حاصل کریں۔ ہر بھائی یا بہن کا QR الگ شامل کریں۔ صرف آپ کے تصدیق شدہ نمبر سے منسلک بچوں کی معلومات کھلیں گی۔</p>
+        </div>
+        <p class="muted">والدین صرف منسلک بچوں کی حاضری دیکھ سکتے ہیں؛ حاضری میں تبدیلی کا اختیار نہیں ہوگا۔</p>
+        <h3>منسلک بچوں کی رپورٹس</h3>
         <div id="parentChildrenPreview" class="student-list"></div>
       </div>
       <div class="panel">
