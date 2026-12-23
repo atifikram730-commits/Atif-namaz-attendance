@@ -307,3 +307,36 @@ test("teacher cannot save invalid guardian phone lists", async () => {
     guardianPhones: ["+919876543210", "+919876543211"]
   }));
 });
+
+
+test("parent messages must belong to a linked child and verified phone", async () => {
+  await seedMosqueAndChild();
+  const parentDb = env.authenticatedContext("parent-verified", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const messages = collection(parentDb, "mosques", "mosque-1", "messages");
+
+  await assertFails(addDoc(messages, {
+    childId: "child-unknown",
+    phoneNumber: "+919876543210",
+    text: "Unlinked child",
+    status: "pending",
+    createdAt: serverTimestamp()
+  }));
+
+  await assertFails(addDoc(messages, {
+    childId: "child-1",
+    phoneNumber: "+919999999999",
+    text: "Spoofed phone",
+    status: "pending",
+    createdAt: serverTimestamp()
+  }));
+
+  await assertFails(addDoc(messages, {
+    childId: "child-1",
+    phoneNumber: "+919876543210",
+    text: "Self-approved notice",
+    status: "confirmed",
+    createdAt: serverTimestamp()
+  }));
+});
