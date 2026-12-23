@@ -34,7 +34,7 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.activeTeacherUid == request.auth.uid
-        && request.resource.data.pendingTeacherUid == null;
+        && request.resource.data.pendingTeacherPhone == null;
 
       allow read: if isActiveTeacher(mosqueId);
 
@@ -44,19 +44,20 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.activeTeacherUid == resource.data.activeTeacherUid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'phone', 'teacherName', 'pendingTeacherUid',
+          'name', 'phone', 'teacherName', 'pendingTeacherPhone',
           'transferRequestedAt', 'updatedAt'
         ]);
 
       // A nominated teacher must sign in and accept the transfer.
       // Once accepted, the previous teacher no longer matches activeTeacherUid.
       allow update: if signedIn()
-        && resource.data.pendingTeacherUid == request.auth.uid
+        && hasVerifiedPhone()
+        && resource.data.pendingTeacherPhone == request.auth.token.phone_number
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.activeTeacherUid == request.auth.uid
-        && request.resource.data.pendingTeacherUid == null
+        && request.resource.data.pendingTeacherPhone == null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'activeTeacherUid', 'pendingTeacherUid', 'teacherName', 'updatedAt'
+          'activeTeacherUid', 'pendingTeacherPhone', 'teacherName', 'updatedAt'
         ]);
 
       allow delete: if false;
