@@ -46,6 +46,121 @@ service cloud.firestore {
         && uid == request.auth.uid;
     }
 
+    function hasValidPendingTeacherNomination(data) {
+      return data.pendingTeacherPhone is string
+        && data.pendingTeacherPhone.matches('^[+][1-9][0-9]{7,14}
+      return data.keys().hasAll(['name', 'guardianPhones'])
+        && data.keys().hasOnly(['name', 'father', 'contactPhone', 'serial', 'created', 'guardianPhones'])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && (!('father' in data) || (data.father is string && data.father.size() <= 80))
+        && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 20))
+        && (!('serial' in data) || (data.serial is string && data.serial.size() <= 12))
+        && (!('created' in data) || (data.created is string && data.created.size() <= 20))
+        && data.guardianPhones is list
+        && data.guardianPhones.size() <= 2
+        && (data.guardianPhones.size() == 0
+          || (data.guardianPhones[0] is string
+            && data.guardianPhones[0].matches('^[+][1-9][0-9]{7,14}$')))
+        && (data.guardianPhones.size() < 2
+          || (data.guardianPhones[1] is string
+            && data.guardianPhones[1].matches('^[+][1-9][0-9]{7,14}$')
+            && data.guardianPhones[0] != data.guardianPhones[1]));
+    }
+
+    function isLinkedParent(mosqueId, childId) {
+      let child = get(
+        /databases/$(database)/documents/mosques/$(mosqueId)/children/$(childId)
+      ).data;
+      return hasVerifiedPhone()
+        && child.guardianPhones is list
+        && request.auth.token.phone_number in child.guardianPhones;
+    }
+
+    match /teacherProfiles/{uid} {
+      // A teacher may read only their own minimal lookup profile.
+      // The mosque document itself remains readable only by its active teacher.
+      allow read: if signedIn() && request.auth.uid == uid;
+
+      // Profile creation must be atomic with creating/accepting the matching mosque.
+      allow create: if hasVerifiedPhone()
+        && hasValidTeacherProfile(request.resource.data, uid)
+        && existsAfter(mosquePath(request.resource.data.mosqueId))
+        && getAfter(mosquePath(request.resource.data.mosqueId)).data.activeTeacherUid == uid;
+
+      allow update, delete: if false;
+    }
+
+    match /mosques/{mosqueId} {
+      // The first verified teacher creates the mosque and private lookup profile together.
+      allow create: if hasVerifiedPhone()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.activeTeacherUid == request.auth.uid
+        && request.resource.data.pendingTeacherPhone == null
+        && profileCreatedForMosqueAfterWrite(mosqueId, request.auth.uid);
+
+      allow read: if isActiveTeacher(mosqueId);
+
+      allow update: if isActiveTeacher(mosqueId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.activeTeacherUid == resource.data.activeTeacherUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'phone', 'pendingTeacherName', 'pendingTeacherPhone',
+          'transferRequestedAt', 'updatedAt'
+        ])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'pendingTeacherName', 'pendingTeacherPhone'
+        ]) || hasValidPendingTeacherNomination(request.resource.data));
+
+      // Acceptance must atomically update the mosque and create the new teacher's profile.
+      allow update: if hasVerifiedPhone()
+        && resource.data.pendingTeacherPhone == request.auth.token.phone_number
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.activeTeacherUid == request.auth.uid
+        && request.resource.data.pendingTeacherPhone == null
+        && request.resource.data.pendingTeacherName == null
+        && request.resource.data.teacherName == resource.data.pendingTeacherName
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'activeTeacherUid', 'pendingTeacherPhone', 'pendingTeacherName', 'teacherName', 'updatedAt'
+        ])
+        && profileCreatedForMosqueAfterWrite(mosqueId, request.auth.uid);
+
+      allow delete: if false;
+
+      match /children/{childId} {
+        allow read: if isActiveTeacher(mosqueId)
+          || isLinkedParent(mosqueId, childId);
+        allow create, update: if isActiveTeacher(mosqueId)
+          && hasValidGuardianPhones(request.resource.data);
+        allow delete: if isActiveTeacher(mosqueId);
+      }
+
+      match /attendance/{recordId} {
+        allow read: if isActiveTeacher(mosqueId)
+          || (resource.data.childId is string
+            && isLinkedParent(mosqueId, resource.data.childId));
+        allow create, update, delete: if isActiveTeacher(mosqueId);
+      }
+
+      match /messages/{messageId} {
+        allow read, update, delete: if isActiveTeacher(mosqueId);
+        allow create: if isActiveTeacher(mosqueId)
+          || (hasVerifiedPhone()
+            && request.resource.data.childId is string
+            && isLinkedParent(mosqueId, request.resource.data.childId)
+            && request.resource.data.phoneNumber == request.auth.token.phone_number
+            && request.resource.data.status == 'pending'
+            && request.resource.data.createdAt == request.time);
+      }
+    }
+  }
+})
+        && data.pendingTeacherName is string
+        && data.pendingTeacherName.size() > 0
+        && data.pendingTeacherName.size() <= 80;
+    }
+
     function hasValidGuardianPhones(data) {
       return data.keys().hasAll(['name', 'guardianPhones'])
         && data.keys().hasOnly(['name', 'father', 'contactPhone', 'serial', 'created', 'guardianPhones'])
