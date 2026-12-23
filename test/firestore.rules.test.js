@@ -105,6 +105,19 @@ test("first signed-in teacher can create a mosque and its child records", async 
   }));
 });
 
+test("a teacher can check only their own empty lookup profile", async () => {
+  const ownDb = env.authenticatedContext("teacher-empty", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const otherDb = env.authenticatedContext("another-teacher", {
+    phone_number: "+919876543211"
+  }).firestore();
+
+  const ownProfile = await assertSucceeds(getDoc(doc(ownDb, "teacherProfiles", "teacher-empty")));
+  assert.equal(ownProfile.exists(), false);
+  await assertFails(getDoc(doc(otherDb, "teacherProfiles", "teacher-empty")));
+});
+
 test("mosque and teacher profile must be created atomically and cannot be claimed separately", async () => {
   const db = env.authenticatedContext("teacher-solo", {
     phone_number: "+919876543210"
