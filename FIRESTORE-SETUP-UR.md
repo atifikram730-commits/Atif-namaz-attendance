@@ -9,7 +9,7 @@ Firebase Console میں موجود Cloud Firestore کا `(default)` database ا�
 
 - `teacherProfiles/{uid}`: استاد کی نجی شناختی دستاویز، جس میں صرف `mosqueId`، تصدیق شدہ `phoneNumber` اور `createdAt` ہوں گے۔ اسے صرف موجودہ فعال استاد پڑھ سکتا ہے؛ سابق استاد کی منتقلی کے بعد رسائی بند ہو جاتی ہے۔
 - `mosques/{mosqueId}`: مسجد کا نام، فون، اصل تخلیق کنندہ `ownerUid`، موجودہ ذمہ دار استاد `activeTeacherUid`، اور منتقلی کے دوران `pendingTeacherPhone`۔
-- `mosques/{mosqueId}/children/{childId}`: بچے کا ریکارڈ اور `guardianPhones` کی فہرست (زیادہ سے زیادہ دو تصدیق شدہ والدین/سرپرست نمبر)۔
+- `mosques/{mosqueId}/children/{childId}`: بچے کا ریکارڈ اور `guardianPhones` کی فہرست (زیادہ سے زیادہ دو نمبر؛ ان کی ملکیت والدین کے اپنے OTP لاگ اِن سے ثابت ہوگی)۔
 - `mosques/{mosqueId}/attendance/{recordId}`: `childId`، تاریخ، نماز اور حاضری۔
 - `mosques/{mosqueId}/messages/{messageId}`: والدین کے پیغامات؛ والدین صرف اپنے منسلک بچے کے لیے `pending` پیغام بھیج سکیں گے۔
 
@@ -32,7 +32,7 @@ Firebase Console میں موجود Cloud Firestore کا `(default)` database ا�
 
 ## اہم حفاظتی نوٹس
 
-- فون OTP کے لیے Firebase Authentication میں Phone provider فعال ہونا چاہیے؛ والدین کے نمبر E.164 فارمیٹ میں محفوظ ہوں، مثلاً `+91...`۔
+- فون OTP کے لیے Firebase Authentication میں Phone provider فعال ہونا چاہیے؛ سرپرست کے درج کردہ نمبر E.164 فارمیٹ میں ہوں، مثلاً `+91...`۔ صرف فارمیٹ چیک ہونا OTP تصدیق نہیں ہے؛ والدین کی رسائی کے وقت Firebase Auth کا `phone_number` claim فہرست سے ملنا ضروری ہے۔
 - استاد اور والدین کے حقوق صرف اسکرین چھپانے سے محفوظ نہیں ہوتے؛ اصل پابندی Firestore Rules نافذ کرتے ہیں۔
 - والدین کے پیغامات حاضری نہیں بدلتے؛ حاضری صرف موجودہ استاد بدل سکتا ہے۔
 - یہ Rules ابھی ایپ کے موجودہ localStorage ڈیمو کو خودکار طور پر Firebase میں منتقل نہیں کرتے۔ موجودہ `atif_namaz_demo_v1` ڈیٹا کو الگ، محفوظ migration مرحلے میں سنبھالنا ہوگا۔
