@@ -53,9 +53,9 @@ function startMosqueRecordSync(mosqueId){
   stopMosqueRecordSync();
   const firestore=window.atifFirebase?.firestore;
   if(!firestore||!mosqueId)return;
-  let childrenReady=false,attendanceReady=false;
+  let childrenReady=false,attendanceReady=false,messagesReady=false;
   const base=firestore.collection('mosques').doc(mosqueId);
-  const ready=()=>{cloudReady=childrenReady&&attendanceReady;if(cloudReady)teacherAuthStatus('آن لائن ریکارڈ منسلک ہے۔ طلبہ اور حاضری Firebase سے ہم وقت ہو رہے ہیں۔')};
+  const ready=()=>{cloudReady=childrenReady&&attendanceReady&&messagesReady;if(cloudReady)teacherAuthStatus('آن لائن ریکارڈ منسلک ہے۔ طلبہ، حاضری اور پیغامات Firebase سے ہم وقت ہو رہے ہیں۔')};
   cloudUnsubscribers.push(base.collection('children').onSnapshot(snapshot=>{
     db.students=snapshot.docs.map(doc=>{const x=doc.data();return{id:doc.id,name:x.name||'',short:shortName(x.name||''),father:x.father||'',phone:x.contactPhone||'',serial:x.serial||'',created:x.created||''}}).sort((x,y)=>(Number(x.serial)||0)-(Number(y.serial)||0));
     childrenReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}render();
@@ -64,6 +64,10 @@ function startMosqueRecordSync(mosqueId){
     const attendance={};snapshot.docs.forEach(doc=>{const x=doc.data();if(!x.date||!x.prayer||!x.childId)return;const key=x.date+'|'+x.prayer;attendance[key]=attendance[key]||{};attendance[key][x.childId]=x.status==='حاضر'?'حاضر':'غیر حاضر'});
     db.attendance=attendance;attendanceReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}render();
   },error=>{console.error('Attendance listener:',error);teacherAuthStatus('حاضری کا آن لائن ریکارڈ نہیں پڑھا جا سکا۔ Firebase Rules چیک کریں۔')}));
+  cloudUnsubscribers.push(base.collection('messages').onSnapshot(snapshot=>{
+    db.messages=snapshot.docs.map(doc=>{const x=doc.data();return{id:doc.id,studentId:x.childId||x.studentId||'',type:x.type||'عام پیغام',text:x.text||'',date:x.date||'',createdAt:Number(x.createdAt)||0,status:x.status||'teacher-note'}}).sort((a,b)=>a.createdAt-b.createdAt);
+    messagesReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}renderMessages();
+  },error=>{console.error('Messages listener:',error);teacherAuthStatus('پیغامات کا آن لائن ریکارڈ نہیں پڑھا جا سکا۔ Firebase Rules چیک کریں۔')}));
 }
 async function resolveTeacherMosque(user){
   const firestore=window.atifFirebase?.firestore;
@@ -194,7 +198,7 @@ if(window.atifFirebase?.auth){
   });
 }
 $('parentLoginDemo').onclick=()=>teacherAuthStatus('والدین کا الگ OTP اور صرف منسلک بچوں تک رسائی اگلے مرحلے میں بنائی جائے گی۔');
-$('sendDemoMessage').onclick=()=>{const studentId=$('messageStudent').value,text=$('messageText').value.trim();if(!studentId||!text){alert('طالب علم اور پیغام دونوں درج کریں۔');return}db.messages=db.messages||[];db.messages.push({studentId,type:$('messageType').value,text,date:new Date().toLocaleString('ur-PK'),createdAt:Date.now()});$('messageText').value='';save();renderMessages();alert('نمونہ پیغام محفوظ ہوگیا۔ یہ ابھی صرف اسی موبائل میں ہے۔')};
+$('sendDemoMessage').onclick=async()=>{const studentId=$('messageStudent').value,text=$('messageText').value.trim();if(!studentId||!text){alert('طالب علم اور پیغام دونوں درج کریں۔');return}const type=$('messageType').value,date=new Date().toLocaleString('ur-PK'),createdAt=Date.now();if(activeMosqueId){if(!cloudReady){alert('آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔');return}try{await window.atifFirebase.firestore.collection('mosques').doc(activeMosqueId).collection('messages').add({childId:studentId,type,text,date,createdAt,status:'teacher-note',createdAtServer:firebase.firestore.FieldValue.serverTimestamp()})}catch(error){console.error('Save message:',error);alert('پیغام Firebase میں محفوظ نہیں ہو سکا۔');return}}else{db.messages=db.messages||[];db.messages.push({studentId,type,text,date,createdAt});save()}$('messageText').value='';renderMessages();alert(activeMosqueId?'پیغام Firebase میں محفوظ ہو گیا۔':'پیغام صرف اسی موبائل میں محفوظ ہوا؛ آن لائن کے لیے استاد لاگ اِن کریں۔')};
 function renderFeedback(){const el=$('feedbackList');if(!el)return;el.innerHTML='';(db.feedback||[]).slice().reverse().forEach(item=>{const d=document.createElement('div');d.className='message-item';d.innerHTML=`<strong>${esc(item.type)}</strong><p>${esc(item.text)}</p><small>${esc(item.date)}</small>`;el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی رائے محفوظ نہیں۔</div>'}
 $('feedbackForm').addEventListener('submit',e=>{e.preventDefault();const text=$('feedbackText').value.trim();if(!text)return;db.feedback=db.feedback||[];db.feedback.push({type:$('feedbackType').value,text,date:new Date().toLocaleString('ur-PK')});$('feedbackText').value='';save();renderFeedback();alert('آپ کی رائے اس موبائل میں محفوظ ہوگئی۔ آن لائن بھیجنے کی سہولت Firebase کے بعد فعال ہوگی۔')});
 $('exportData').onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='atif-namaz-demo-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
