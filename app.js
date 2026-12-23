@@ -378,6 +378,7 @@ async function restoreParentLinks(phone){
   try{ids=JSON.parse(localStorage.getItem(parentLinksStorageKey(phone))||'[]')}catch(error){console.warn('Saved parent QR links could not be read:',error)}
   if(!Array.isArray(ids))ids=[];
   parentLinkedChildren=[];
+  const retainedIds=[];
   const firestore=window.atifFirebase?.firestore;
   for(const link of ids){
     if(!link||typeof link.mosqueId!=='string'||typeof link.childId!=='string')continue;
@@ -390,9 +391,15 @@ async function restoreParentLinks(phone){
       const attendanceSnap=await mosqueRef.collection('attendance').where('childId','==',link.childId).get();
       const attendance=attendanceSnap.docs.map(doc=>{const x=doc.data();return{date:x.date||'',prayer:x.prayer||'',status:x.status||''}});
       parentLinkedChildren.push({mosqueId:link.mosqueId,childId:link.childId,name:child.name||'طالب علم',mosqueName:'مسجد شناخت: '+link.mosqueId.slice(0,8),attendance});
-    }catch(error){console.warn('A saved parent QR link could not be restored:',error)}
+      retainedIds.push({mosqueId:link.mosqueId,childId:link.childId});
+    }catch(error){
+      console.warn('A saved parent QR link could not be restored:',error);
+      // Keep links that could not be checked due to a temporary network or service error.
+      retainedIds.push({mosqueId:link.mosqueId,childId:link.childId});
+    }
   }
-  saveParentLinkIds(phone);
+  try{localStorage.setItem(parentLinksStorageKey(phone),JSON.stringify(retainedIds))}
+  catch(error){console.warn('Parent QR links could not be updated locally:',error)}
 }
 $('activateParentSession').onclick=async()=>{
   const user=window.atifFirebase?.auth?.currentUser;
