@@ -205,15 +205,101 @@ if(window.atifFirebase?.auth){
     activeMosqueId=null;
     $('createMosquePanel').hidden=true;
     $('resumeTeacherSession').hidden=true;
+    parentSessionActive=false;$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
     if(user?.phoneNumber){
-      $('resumeTeacherSession').hidden=false;
-      teacherAuthStatus('موبائل لاگ اِن موجود ہے۔ استاد کا اکاؤنٹ کھولنے کے لیے اپنا کردار واضح طور پر منتخب کریں۔');
+      $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;
+      teacherAuthStatus('موبائل لاگ اِن موجود ہے۔ استاد یا والدین کا کردار الگ سے منتخب کریں۔');
+      parentStatus('موبائل لاگ اِن موجود ہے۔ والدین کا محدود اکاؤنٹ فعال کرنے کے لیے بٹن دبائیں۔');
     }else{
-      teacherAuthStatus('استاد لاگ اِن کے لیے موبائل OTP استعمال کریں۔ والدین کا لاگ اِن اگلے مرحلے میں الگ فعال ہوگا۔');
+      teacherAuthStatus('استاد لاگ اِن کے لیے موبائل OTP استعمال کریں۔ والدین بھی اپنے نمبر سے OTP لے سکتے ہیں۔');
+      parentStatus('سرپرست اپنا موبائل نمبر درج کرکے OTP حاصل کریں۔');
     }
   });
 }
-$('parentLoginDemo').onclick=()=>teacherAuthStatus('والدین کا الگ OTP اور صرف QR سے منسلک بچوں تک رسائی اگلے مرحلے میں بنائی جائے گی۔');
+let parentConfirmation=null,parentRecaptcha=null,parentSessionActive=false,parentLinkedChildren=[];
+function parentStatus(message){$('parentAuthStatus').textContent=message}
+function renderParentChildren(){
+  const el=$('parentChildrenPreview');el.innerHTML='';
+  if(!parentLinkedChildren.length){el.textContent='ابھی کوئی QR منسلک نہیں۔ ہر بچے کا مسجد والا QR درج کریں۔';return}
+  parentLinkedChildren.forEach(item=>{
+    const card=document.createElement('div');card.className='panel';
+    const heading=document.createElement('strong');heading.textContent=item.name;card.append(heading);
+    const meta=document.createElement('p');meta.className='muted';meta.textContent='مسجد: '+item.mosqueName+' • حاضری کے ریکارڈ: '+item.attendance.length;card.append(meta);
+    const list=document.createElement('ul');
+    item.attendance.slice().sort((x,y)=>(y.date||'').localeCompare(x.date||'')).slice(0,12).forEach(record=>{
+      const li=document.createElement('li');li.textContent=(record.date||'')+' — '+(record.prayer||'')+' — '+(record.status||'');list.append(li)
+    });
+    if(!item.attendance.length){const li=document.createElement('li');li.textContent='ابھی حاضری کا ریکارڈ موجود نہیں۔';list.append(li)}
+    card.append(list);el.append(card)
+  })
+}
+$('parentLoginDemo').disabled=false;
+$('parentLoginDemo').onclick=async()=>{
+  const phone=normalizeIndianPhone($('parentLoginPhone').value);
+  if(!phone){parentStatus('درست بھارتی موبائل نمبر درج کریں۔');return}
+  const auth=window.atifFirebase?.auth;
+  if(!auth){parentStatus('Firebase لاگ اِن دستیاب نہیں۔');return}
+  $('parentLoginDemo').disabled=true;
+  try{
+    if(parentRecaptcha){try{parentRecaptcha.clear()}catch{}parentRecaptcha=null}
+    parentRecaptcha=new firebase.auth.RecaptchaVerifier('parent-recaptcha-container',{size:'normal'});
+    await parentRecaptcha.render();
+    parentConfirmation=await auth.signInWithPhoneNumber(phone,parentRecaptcha);
+    $('parentOtpWrap').hidden=false;$('verifyParentOtp').hidden=false;
+    parentStatus('والدین کا OTP بھیج دیا گیا ہے۔ SMS کا 6 ہندسوں والا کوڈ درج کریں۔')
+  }catch(error){
+    console.error('Parent phone OTP:',error);
+    const messages={'auth/invalid-phone-number':'موبائل نمبر درست نہیں۔','auth/too-many-requests':'بہت زیادہ کوششیں ہوئیں؛ کچھ دیر بعد دوبارہ کوشش کریں۔','auth/quota-exceeded':'آج کی SMS حد پوری ہو گئی ہے۔','auth/unauthorized-domain':'یہ ویب سائٹ Firebase میں مجاز نہیں۔'};
+    parentStatus(messages[error.code]||'OTP نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔')
+  }finally{$('parentLoginDemo').disabled=false}
+};
+$('verifyParentOtp').onclick=async()=>{
+  const code=$('parentOtpCode').value.trim();
+  if(!parentConfirmation){parentStatus('پہلے OTP حاصل کریں۔');return}
+  if(!/^\\d{6}$/.test(code)){parentStatus('6 ہندسوں کا OTP درج کریں۔');return}
+  $('verifyParentOtp').disabled=true;
+  try{
+    const result=await parentConfirmation.confirm(code);
+    parentConfirmation=null;$('parentOtpWrap').hidden=true;$('verifyParentOtp').hidden=true;$('parentOtpCode').value='';
+    $('activateParentSession').hidden=false;
+    parentStatus('موبائل نمبر کی تصدیق کامیاب۔ اب والدین کا محدود اکاؤنٹ فعال کریں۔')
+  }catch(error){console.error('Parent OTP verification:',error);parentStatus(error.code==='auth/invalid-verification-code'?'OTP درست نہیں۔':'OTP کی تصدیق نہیں ہو سکی۔')}
+  finally{$('verifyParentOtp').disabled=false}
+};
+$('activateParentSession').onclick=()=>{
+  const user=window.atifFirebase?.auth?.currentUser;
+  if(!user?.phoneNumber){parentStatus('پہلے اپنے نمبر پر OTP کی تصدیق کریں۔');return}
+  if(normalizeIndianPhone($('parentLoginPhone').value)!==user.phoneNumber){parentStatus('لاگ اِن نمبر درج کردہ سرپرست نمبر سے مختلف ہے۔ دوبارہ OTP کریں۔');return}
+  stopMosqueRecordSync();activeMosqueId=null;parentSessionActive=true;parentLinkedChildren=[];
+  $('parentQrPanel').hidden=false;renderParentChildren();
+  parentStatus('والدین کا محدود سیشن فعال ہے۔ صرف اپنے نمبر سے منسلک بچوں کے QR شامل کریں۔')
+};
+$('addParentQr').onclick=async()=>{
+  if(!parentSessionActive){parentStatus('پہلے والدین کا OTP تصدیق کرکے محدود سیشن فعال کریں۔');return}
+  const raw=$('parentQrToken').value.trim(),parts=raw.split(':');
+  if(parts.length!==3||parts[0]!=='ATIF-CHILD'||!parts[1]||!parts[2]){parentStatus('درست مسجد والا بچے کا QR کوڈ درج کریں۔');return}
+  if(parentLinkedChildren.some(x=>x.mosqueId===parts[1]&&x.childId===parts[2])){parentStatus('یہ بچہ پہلے ہی شامل ہے۔');return}
+  $('addParentQr').disabled=true;
+  try{
+    const firestore=window.atifFirebase.firestore;
+    const mosqueRef=firestore.collection('mosques').doc(parts[1]);
+    const childRef=mosqueRef.collection('children').doc(parts[2]);
+    const childSnap=await childRef.get();
+    if(!childSnap.exists)throw new Error('QR_NOT_FOUND');
+    const child=childSnap.data();
+    if(!Array.isArray(child.guardianPhones)||!child.guardianPhones.includes(window.atifFirebase.auth.currentUser.phoneNumber))throw new Error('NOT_LINKED');
+    const mosqueSnap=await mosqueRef.get();
+    const mosqueName=mosqueSnap.exists?(mosqueSnap.data().name||'مسجد'):'مسجد';
+    const attendanceSnap=await mosqueRef.collection('attendance').where('childId','==',parts[2]).get();
+    const attendance=attendanceSnap.docs.map(doc=>{const x=doc.data();return{date:x.date||'',prayer:x.prayer||'',status:x.status||''}});
+    parentLinkedChildren.push({mosqueId:parts[1],childId:parts[2],name:child.name||'طالب علم',mosqueName,attendance});
+    $('parentQrToken').value='';renderParentChildren();
+    parentStatus('بچہ محفوظ طریقے سے منسلک ہوگیا۔ اسی نمبر کے دوسرے بچوں کے QR بھی شامل کر سکتے ہیں۔')
+  }catch(error){
+    console.error('Parent QR link:',error);
+    parentStatus(error.message==='NOT_LINKED'?'اس QR کے بچے کے ریکارڈ میں یہ موبائل نمبر سرپرست کے طور پر درج نہیں۔':error.message==='QR_NOT_FOUND'?'یہ QR ریکارڈ نہیں ملا۔':'ریکارڈ نہیں کھل سکا۔ انٹرنیٹ یا Firebase Rules چیک کریں۔')
+  }finally{$('addParentQr').disabled=false}
+};
 $('sendDemoMessage').onclick=async()=>{const studentId=$('messageStudent').value,text=$('messageText').value.trim();if(!studentId||!text){alert('طالب علم اور پیغام دونوں درج کریں۔');return}const type=$('messageType').value,date=new Date().toLocaleString('ur-PK'),createdAt=Date.now();if(activeMosqueId){if(!cloudReady){alert('آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔');return}try{await window.atifFirebase.firestore.collection('mosques').doc(activeMosqueId).collection('messages').add({childId:studentId,type,text,date,createdAt,status:'teacher-note',createdAtServer:firebase.firestore.FieldValue.serverTimestamp()})}catch(error){console.error('Save message:',error);alert('پیغام Firebase میں محفوظ نہیں ہو سکا۔');return}}else{db.messages=db.messages||[];db.messages.push({studentId,type,text,date,createdAt});save()}$('messageText').value='';renderMessages();alert(activeMosqueId?'پیغام Firebase میں محفوظ ہو گیا۔':'پیغام صرف اسی موبائل میں محفوظ ہوا؛ آن لائن کے لیے استاد لاگ اِن کریں۔')};
 function renderFeedback(){const el=$('feedbackList');if(!el)return;el.innerHTML='';(db.feedback||[]).slice().reverse().forEach(item=>{const d=document.createElement('div');d.className='message-item';d.innerHTML=`<strong>${esc(item.type)}</strong><p>${esc(item.text)}</p><small>${esc(item.date)}</small>`;el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی رائے محفوظ نہیں۔</div>'}
 $('feedbackForm').addEventListener('submit',e=>{e.preventDefault();const text=$('feedbackText').value.trim();if(!text)return;db.feedback=db.feedback||[];db.feedback.push({type:$('feedbackType').value,text,date:new Date().toLocaleString('ur-PK')});$('feedbackText').value='';save();renderFeedback();alert('آپ کی رائے اس موبائل میں محفوظ ہوگئی۔ آن لائن بھیجنے کی سہولت Firebase کے بعد فعال ہوگی۔')});
