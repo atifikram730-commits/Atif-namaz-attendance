@@ -90,7 +90,8 @@ service cloud.firestore {
         && data.keys().hasOnly(['childId', 'date', 'prayer', 'status', 'updatedAt'])
         && data.childId is string
         && data.childId.size() > 0
-        && exists(/databases/$(database)/documents/mosques/$(mosqueId)/children/$(data.childId))
+        // Do not read one child document per attendance write: bulk batches can contain 50 students,
+        // while Firestore security rules impose a 20-document-access-call limit per batch.
         && data.date is string
         && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && data.prayer in ['فجر', 'ظہر', 'عصر', 'مغرب', 'عشاء']
