@@ -134,7 +134,8 @@ let activeMosqueId=null;
 let authSessionGeneration=0;
 let cloudReady=false;
 let cloudUnsubscribers=[];
-function stopMosqueRecordSync(){cloudUnsubscribers.forEach(unsub=>{try{unsub()}catch{}});cloudUnsubscribers=[];cloudReady=false}
+let mosqueSyncGeneration=0;
+function stopMosqueRecordSync(){mosqueSyncGeneration++;cloudUnsubscribers.forEach(unsub=>{try{unsub()}catch{}});cloudUnsubscribers=[];cloudReady=false}
 function handleMosqueSyncError(error,section){
   console.error(section+' listener:',error);
   cloudReady=false;
@@ -149,6 +150,7 @@ function handleMosqueSyncError(error,section){
 }
 function startMosqueRecordSync(mosqueId){
   stopMosqueRecordSync();
+  const generation=mosqueSyncGeneration;
   const firestore=window.atifFirebase?.firestore;
   if(!firestore||!mosqueId)return;
   let childrenReady=false,attendanceReady=false,messagesReady=false,syncFailed=false;
@@ -156,17 +158,20 @@ function startMosqueRecordSync(mosqueId){
   const ready=()=>{cloudReady=!syncFailed&&childrenReady&&attendanceReady&&messagesReady;if(cloudReady)teacherAuthStatus('آن لائن ریکارڈ منسلک ہے۔ طلبہ، حاضری اور پیغامات Firebase سے ہم وقت ہو رہے ہیں۔')};
   const failSync=(error,section)=>{syncFailed=true;cloudReady=false;handleMosqueSyncError(error,section)};
   cloudUnsubscribers.push(base.collection('children').onSnapshot(snapshot=>{
+    if(generation!==mosqueSyncGeneration)return;
     db.students=snapshot.docs.map(doc=>{const x=doc.data();return{id:doc.id,name:x.name||'',short:shortName(x.name||''),father:x.father||'',phone:x.contactPhone||'',guardianPhones:Array.isArray(x.guardianPhones)?x.guardianPhones:[],archived:x.archived===true,serial:x.serial||'',created:x.created||''}}).sort((x,y)=>(Number(x.serial)||0)-(Number(y.serial)||0));
     childrenReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}render();
-  },error=>{failSync(error,'طلبہ')}));
+  },error=>{if(generation===mosqueSyncGeneration)failSync(error,'طلبہ')}));
   cloudUnsubscribers.push(base.collection('attendance').onSnapshot(snapshot=>{
+    if(generation!==mosqueSyncGeneration)return;
     const attendance={};snapshot.docs.forEach(doc=>{const x=doc.data();if(!x.date||!x.prayer||!x.childId)return;const key=x.date+'|'+x.prayer;attendance[key]=attendance[key]||{};attendance[key][x.childId]=x.status==='حاضر'?'حاضر':'غیر حاضر'});
     db.attendance=attendance;attendanceReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}render();
-  },error=>{failSync(error,'حاضری')}));
+  },error=>{if(generation===mosqueSyncGeneration)failSync(error,'حاضری')}));
   cloudUnsubscribers.push(base.collection('messages').onSnapshot(snapshot=>{
+    if(generation!==mosqueSyncGeneration)return;
     db.messages=snapshot.docs.map(doc=>{const x=doc.data();return{id:doc.id,studentId:x.childId||x.studentId||'',type:x.type||'عام پیغام',text:x.text||'',date:x.date||'',attendanceDate:x.attendanceDate||'',prayer:x.prayer||'',createdAt:x.createdAt?.toMillis?x.createdAt.toMillis():Number(x.createdAt)||0,status:x.status||'teacher-note'}}).sort((a,b)=>a.createdAt-b.createdAt);
     messagesReady=true;ready();try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local cache update failed:',error)}renderMessages();
-  },error=>{failSync(error,'پیغامات')}));
+  },error=>{if(generation===mosqueSyncGeneration)failSync(error,'پیغامات')}));
 }
 async function resolveTeacherMosque(user){
   const generation=authSessionGeneration;
@@ -202,6 +207,7 @@ async function resolveTeacherMosque(user){
   }
 }
 $('createMosqueButton').onclick=async()=>{
+  const generation=authSessionGeneration;
   const user=window.atifFirebase?.auth?.currentUser;
   const firestore=window.atifFirebase?.firestore;
   const name=$('newMosqueName').value.trim();
@@ -228,6 +234,7 @@ $('createMosqueButton').onclick=async()=>{
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     await batch.commit();
+    if(generation!==authSessionGeneration||window.atifFirebase?.auth?.currentUser?.uid!==user.uid)return;
     activeMosqueId=mosqueRef.id;
     showTransferMosqueId();
     startMosqueRecordSync(activeMosqueId);
