@@ -356,13 +356,42 @@ $('verifyParentOtp').onclick=async()=>{
   }catch(error){console.error('Parent OTP verification:',error);parentStatus(error.code==='auth/invalid-verification-code'?'OTP درست نہیں۔':'OTP کی تصدیق نہیں ہو سکی۔')}
   finally{$('verifyParentOtp').disabled=false}
 };
-$('activateParentSession').onclick=()=>{
+function parentLinksStorageKey(phone){return 'atif_parent_links_v1:'+phone}
+function saveParentLinkIds(phone){
+  try{localStorage.setItem(parentLinksStorageKey(phone),JSON.stringify(parentLinkedChildren.map(x=>({mosqueId:x.mosqueId,childId:x.childId}))))}
+  catch(error){console.warn('Parent QR links could not be saved locally:',error)}
+}
+async function restoreParentLinks(phone){
+  let ids=[];
+  try{ids=JSON.parse(localStorage.getItem(parentLinksStorageKey(phone))||'[]')}catch(error){console.warn('Saved parent QR links could not be read:',error)}
+  if(!Array.isArray(ids))ids=[];
+  parentLinkedChildren=[];
+  const firestore=window.atifFirebase?.firestore;
+  for(const link of ids){
+    if(!link||typeof link.mosqueId!=='string'||typeof link.childId!=='string')continue;
+    try{
+      const mosqueRef=firestore.collection('mosques').doc(link.mosqueId);
+      const childSnap=await mosqueRef.collection('children').doc(link.childId).get();
+      if(!childSnap.exists)continue;
+      const child=childSnap.data();
+      if(!Array.isArray(child.guardianPhones)||!child.guardianPhones.includes(phone))continue;
+      const attendanceSnap=await mosqueRef.collection('attendance').where('childId','==',link.childId).get();
+      const attendance=attendanceSnap.docs.map(doc=>{const x=doc.data();return{date:x.date||'',prayer:x.prayer||'',status:x.status||''}});
+      parentLinkedChildren.push({mosqueId:link.mosqueId,childId:link.childId,name:child.name||'طالب علم',mosqueName:'مسجد شناخت: '+link.mosqueId.slice(0,8),attendance});
+    }catch(error){console.warn('A saved parent QR link could not be restored:',error)}
+  }
+  saveParentLinkIds(phone);
+}
+$('activateParentSession').onclick=async()=>{
   const user=window.atifFirebase?.auth?.currentUser;
   if(!user?.phoneNumber){parentStatus('پہلے اپنے نمبر پر OTP کی تصدیق کریں۔');return}
   if(normalizeIndianPhone($('parentLoginPhone').value)!==user.phoneNumber){parentStatus('لاگ اِن نمبر درج کردہ سرپرست نمبر سے مختلف ہے۔ دوبارہ OTP کریں۔');return}
   stopMosqueRecordSync();activeMosqueId=null;parentSessionActive=true;parentLinkedChildren=[];
   $('parentQrPanel').hidden=false;renderParentChildren();
-  parentStatus('والدین کا محدود سیشن فعال ہے۔ صرف اپنے نمبر سے منسلک بچوں کے QR شامل کریں۔')
+  parentStatus('والدین کا محدود سیشن فعال ہے۔ محفوظ شدہ QR روابط کی دوبارہ تصدیق ہو رہی ہے۔');
+  await restoreParentLinks(user.phoneNumber);
+  renderParentChildren();
+  parentStatus('والدین کا محدود سیشن فعال ہے۔ محفوظ شدہ بچے دوبارہ لوڈ ہوگئے؛ مزید بچوں کے QR بھی شامل کر سکتے ہیں۔')
 };
 $('addParentQr').onclick=async()=>{
   if(!parentSessionActive){parentStatus('پہلے والدین کا OTP تصدیق کرکے محدود سیشن فعال کریں۔');return}
@@ -383,6 +412,7 @@ $('addParentQr').onclick=async()=>{
     const attendanceSnap=await mosqueRef.collection('attendance').where('childId','==',parts[2]).get();
     const attendance=attendanceSnap.docs.map(doc=>{const x=doc.data();return{date:x.date||'',prayer:x.prayer||'',status:x.status||''}});
     parentLinkedChildren.push({mosqueId:parts[1],childId:parts[2],name:child.name||'طالب علم',mosqueName,attendance});
+    saveParentLinkIds(window.atifFirebase.auth.currentUser.phoneNumber);
     $('parentQrToken').value='';renderParentChildren();
     parentStatus('بچہ محفوظ طریقے سے منسلک ہوگیا۔ اسی نمبر کے دوسرے بچوں کے QR بھی شامل کر سکتے ہیں۔')
   }catch(error){
