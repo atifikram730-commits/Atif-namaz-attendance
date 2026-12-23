@@ -56,7 +56,7 @@ service cloud.firestore {
 
     function hasValidGuardianPhones(data) {
       return data.keys().hasAll(['name', 'guardianPhones'])
-        && data.keys().hasOnly(['name', 'father', 'contactPhone', 'serial', 'created', 'guardianPhones'])
+        && data.keys().hasOnly(['name', 'father', 'contactPhone', 'serial', 'created', 'guardianPhones', 'archived'])
         && data.name is string
         && data.name.size() > 0
         && data.name.size() <= 80
@@ -64,6 +64,7 @@ service cloud.firestore {
         && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 20))
         && (!('serial' in data) || (data.serial is string && data.serial.size() <= 12))
         && (!('created' in data) || (data.created is string && data.created.size() <= 20))
+        && (!('archived' in data) || data.archived is bool)
         && data.guardianPhones is list
         && data.guardianPhones.size() <= 2
         && (data.guardianPhones.size() == 0
