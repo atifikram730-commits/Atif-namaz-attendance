@@ -225,6 +225,26 @@ test("linked parent can submit a pending message for their child", async () => {
     date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
     phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
   }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Wrong phone",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919999999999", status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Wrong status",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "confirmed", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Bad date",
+    date: "23/12/2026", attendanceDate: "2026-12", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+  }));
 });
 
 test("parents cannot approve their own notice but the active teacher can confirm it", async () => {
