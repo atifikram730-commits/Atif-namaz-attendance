@@ -205,3 +205,22 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
   assert.equal(child.exists(), true);
   assert.equal(child.data().name, "Test Child");
 });
+
+
+test("active teacher can create and read mosque child and attendance records", async () => {
+  const db = env.authenticatedContext("teacher-cloud", { phone_number: "+919876543210" }).firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", "cloud-mosque"), {
+    name: "Cloud Mosque", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud", pendingTeacherPhone: null
+  });
+  batch.set(doc(db, "teacherProfiles", "teacher-cloud"), {
+    mosqueId: "cloud-mosque", phoneNumber: "+919876543210", createdAt: serverTimestamp()
+  });
+  await assertSucceeds(batch.commit());
+  const childRef = doc(db, "mosques", "cloud-mosque", "children", "child-cloud");
+  await assertSucceeds(setDoc(childRef, { name: "Cloud Child", father: "Parent", contactPhone: "+919876543211", serial: "0001", created: "2026-12-23", guardianPhones: [] }));
+  const attendanceRef = doc(db, "mosques", "cloud-mosque", "attendance", "record-cloud");
+  await assertSucceeds(setDoc(attendanceRef, { childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp() }));
+  const readBack = await getDoc(attendanceRef);
+  assert.equal(readBack.data().status, "حاضر");
+});
