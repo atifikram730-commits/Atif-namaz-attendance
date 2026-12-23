@@ -7,16 +7,16 @@ Firebase Console میں موجود Cloud Firestore کا `(default)` database ا�
 
 ## مجوزہ ڈیٹا کی ساخت
 
-- `mosques/{mosqueId}`: مسجد کا نام، فون، اصل تخلیق کنندہ `ownerUid`، موجودہ ذمہ دار استاد `activeTeacherUid`، اور منتقلی کے دوران `pendingTeacherUid`۔
+- `mosques/{mosqueId}`: مسجد کا نام، فون، اصل تخلیق کنندہ `ownerUid`، موجودہ ذمہ دار استاد `activeTeacherUid`، اور منتقلی کے دوران `pendingTeacherPhone`۔
 - `mosques/{mosqueId}/children/{childId}`: بچے کا ریکارڈ اور `guardianPhones` کی فہرست (زیادہ سے زیادہ دو تصدیق شدہ والدین/سرپرست نمبر)۔
 - `mosques/{mosqueId}/attendance/{recordId}`: `childId`، تاریخ، نماز اور حاضری۔
 - `mosques/{mosqueId}/messages/{messageId}`: والدین کے پیغامات؛ والدین صرف اپنے منسلک بچے کے لیے `pending` پیغام بھیج سکیں گے۔
 
 ## استاد کی منتقلی
 
-1. موجودہ استاد اپنے اکاؤنٹ سے نئے استاد کو نامزد کرے گا اور `pendingTeacherUid` محفوظ کرے گا۔
-2. نیا استاد اپنے فون OTP سے سائن اِن کرکے دعوت قبول کرے گا۔
-3. قبول ہونے پر `activeTeacherUid` نئے استاد کی UID ہو جائے گی اور `pendingTeacherUid` خالی ہو جائے گا۔
+1. موجودہ استاد اپنے اکاؤنٹ سے نئے استاد کا تصدیق شدہ موبائل نمبر (E.164 فارمیٹ، مثلاً `+91...`) درج کرے گا اور `pendingTeacherPhone` محفوظ کرے گا۔
+2. نیا استاد اسی موبائل نمبر پر فون OTP سے سائن اِن کرکے دعوت قبول کرے گا؛ کسی UID کو تلاش یا شیئر کرنے کی ضرورت نہیں ہوگی۔
+3. قبول ہونے پر `activeTeacherUid` نئے استاد کی UID ہو جائے گی اور `pendingTeacherPhone` خالی ہو جائے گا۔
 4. اس کے بعد پرانا استاد فعال استاد نہیں رہے گا، اس لیے اسے ترمیم کی اجازت نہیں ہوگی۔ مسجد کے پرانے ریکارڈ اسی مسجد کے اندر برقرار رہیں گے۔
 
 ## اہم حفاظتی نوٹس
