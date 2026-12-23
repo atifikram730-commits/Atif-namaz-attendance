@@ -344,6 +344,10 @@ $('parentLoginDemo').onclick=async()=>{
   const auth=window.atifFirebase?.auth;
   if(!auth){parentStatus('Firebase لاگ اِن دستیاب نہیں۔');return}
   $('parentLoginDemo').disabled=true;
+  parentConfirmation=null;
+  $('parentOtpWrap').hidden=true;$('verifyParentOtp').hidden=true;$('activateParentSession').hidden=true;
+  $('parentOtpCode').value='';
+  parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();$('parentQrPanel').hidden=true;
   try{
     if(parentRecaptcha){try{parentRecaptcha.clear()}catch{}parentRecaptcha=null}
     parentRecaptcha=new firebase.auth.RecaptchaVerifier('parent-recaptcha-container',{size:'normal'});
