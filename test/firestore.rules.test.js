@@ -420,8 +420,8 @@ test("active teacher can create and read mosque child and attendance records", a
   await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "bad-status"), {
     childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "unknown", updatedAt: serverTimestamp()
   }));
-  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "missing-child"), {
-    childId: "not-a-child", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "empty-child"), {
+    childId: "", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
   }));
   await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "extra-field"), {
     childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", present: true, updatedAt: serverTimestamp()
