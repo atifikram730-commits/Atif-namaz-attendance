@@ -3,6 +3,7 @@ const prayers=['فجر','ظہر','عصر','مغرب','عشاء'];
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
 let db=load();
+$('parentMessageDate').value=today();
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY))||{};return {mosque:'',mosquePhone:'',teacherName:'',teacherPhoto:'',students:[],attendance:{},messages:[],feedback:[],...x}}catch{return{mosque:'',mosquePhone:'',teacherName:'',teacherPhoto:'',students:[],attendance:{},messages:[],feedback:[]}}}
 function pruneExpiredMessages(persist=false){const now=Date.now(),limit=40*24*60*60*1000;const before=(db.messages||[]).length;db.messages=(db.messages||[]).filter(m=>{let created=Number(m.createdAt);if(!Number.isFinite(created)||created<=0)created=Date.parse(m.date||'');if(!Number.isFinite(created)||created<=0)return true;return now-created<limit||created>now});if(persist&&db.messages.length!==before){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(err){console.warn('Expired local messages could not be persisted as removed:',err)}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
@@ -312,6 +313,7 @@ $('sendParentMessage').onclick=async()=>{
   const selected=$('parentMessageChild').value,parts=selected.split('|');
   const item=parentLinkedChildren.find(x=>x.mosqueId===parts[0]&&x.childId===parts[1]);
   const text=$('parentMessageText').value.trim(),type=$('parentMessageType').value;
+  if((type.includes('گھر میں نماز')||type.includes('دوسری مسجد میں نماز'))&&!/^\d{4}-\d{2}-\d{2}$/.test($('parentMessageDate').value)){$('parentMessageStatus').textContent='نماز کی درست تاریخ منتخب کریں۔';return}
   if(!item){$('parentMessageStatus').textContent='بچہ منتخب کریں اور پہلے اس کا QR منسلک کریں۔';return}
   if(!text){$('parentMessageStatus').textContent='مختصر اطلاع لکھیں۔';return}
   if(text.length>500){$('parentMessageStatus').textContent='پیغام 500 حروف سے کم رکھیں۔';return}
