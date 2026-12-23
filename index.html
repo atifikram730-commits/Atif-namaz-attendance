@@ -114,13 +114,17 @@
       <div class="panel form-grid">
         <h3>مسجد / استاد کا لاگ اِن</h3>
         <label>مسجد کا رجسٹرڈ موبائل نمبر<input id="mosqueLoginPhone" inputmode="tel" placeholder="موبائل نمبر"></label>
-        <button id="mosqueLoginDemo" class="primary" type="button">OTP حاصل کریں — نمونہ</button>
-        <p class="muted">ہر مسجد کا اپنا اکاؤنٹ اور اپنا ڈیٹا ہوگا۔ حقیقی OTP اور لاگ اِن Firebase کے بعد فعال ہوں گے۔</p>
+        <button id="mosqueLoginDemo" class="primary" type="button">موبائل پر OTP بھیجیں</button>
+        <div id="recaptcha-container"></div>
+        <label id="teacherOtpWrap" hidden>موصولہ OTP درج کریں<input id="teacherOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ہندسوں کا کوڈ"></label>
+        <button id="verifyTeacherOtp" class="secondary" type="button" hidden>OTP کی تصدیق کریں</button>
+        <p id="teacherAuthStatus" class="muted" aria-live="polite">استاد کا موبائل نمبر درج کرکے OTP حاصل کریں۔</p>
+        <p class="muted">OTP کی تصدیق Firebase کرے گا۔ فی الحال اس سے صرف استاد کی شناخت ہوگی؛ مسجد بنانا اور آن لائن ریکارڈ اگلے مرحلے میں جوڑیں گے۔</p>
       </div>
       <div class="panel form-grid">
         <h3>والدین / سرپرست کا لاگ اِن</h3>
         <label>سرپرست کا موبائل نمبر<input id="parentLoginPhone" inputmode="tel" placeholder="سرپرست کا موبائل نمبر"></label>
-        <button id="parentLoginDemo" class="secondary" type="button">OTP حاصل کریں — نمونہ</button>
+        <button id="parentLoginDemo" class="secondary" type="button" disabled>والدین کا OTP — اگلے مرحلے میں</button>
         <p class="muted">ایک ہی موبائل نمبر سے دو، تین، چار یا مزید منسلک بچوں کی الگ الگ رپورٹس دیکھی جا سکیں گی۔ والدین کو حاضری بدلنے کا اختیار نہیں ہوگا۔</p>
         <h3>منسلک بچوں کی رپورٹ کا نمونہ</h3>
         <div id="parentChildrenPreview" class="student-list"></div>
