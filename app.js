@@ -161,7 +161,6 @@ $('verifyTeacherOtp').onclick=async()=>{
     $('teacherOtpCode').value='';
     teacherConfirmation=null;
     teacherAuthStatus('موبائل کی تصدیق کامیاب۔ مسجد کا محفوظ ریکارڈ تلاش کیا جا رہا ہے…');
-    await resolveTeacherMosque(user);
   }catch(error){
     console.error('Teacher OTP verification:',error);
     teacherAuthStatus(error.code==='auth/invalid-verification-code'?'OTP درست نہیں۔ دوبارہ چیک کریں۔':'OTP کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔');
