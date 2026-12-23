@@ -119,7 +119,13 @@
         <label id="teacherOtpWrap" hidden>موصولہ OTP درج کریں<input id="teacherOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ہندسوں کا کوڈ"></label>
         <button id="verifyTeacherOtp" class="secondary" type="button" hidden>OTP کی تصدیق کریں</button>
         <p id="teacherAuthStatus" class="muted" aria-live="polite">استاد کا موبائل نمبر درج کرکے OTP حاصل کریں۔</p>
-        <p class="muted">OTP کی تصدیق Firebase کرے گا۔ فی الحال اس سے صرف استاد کی شناخت ہوگی؛ مسجد بنانا اور آن لائن ریکارڈ اگلے مرحلے میں جوڑیں گے۔</p>
+        <div id="createMosquePanel" class="panel form-grid" hidden>
+          <h3>نئی مسجد رجسٹر کریں</h3>
+          <label>مسجد کا نام<input id="newMosqueName" required maxlength="100" placeholder="مسجد کا نام"></label>
+          <button id="createMosqueButton" class="primary" type="button">مسجد کا محفوظ اکاؤنٹ بنائیں</button>
+          <p class="muted">یہ صرف خالی مسجد اکاؤنٹ بنائے گا۔ پرانا مقامی ڈیٹا خودکار طور پر اپ لوڈ نہیں ہوگا۔</p>
+        </div>
+        <p class="muted">OTP استاد کی شناخت کرتا ہے۔ مسجد کا ریکارڈ الگ محفوظ ہوگا؛ طلبہ اور حاضری کی آن لائن ہم آہنگی ابھی اگلا مرحلہ ہے۔</p>
       </div>
       <div class="panel form-grid">
         <h3>والدین / سرپرست کا لاگ اِن</h3>
