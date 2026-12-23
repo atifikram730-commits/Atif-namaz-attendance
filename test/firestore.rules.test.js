@@ -157,6 +157,16 @@ test("mosque and teacher profile must be created atomically and cannot be claime
 
 test("linked parent can read their child and attendance but cannot edit attendance", async () => {
   await seedMosqueAndChild();
+  // Seed unrelated records before creating/using the authenticated Firestore client.
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "children", "child-unrelated"), {
+      name: "Unrelated Child", guardianPhones: ["+919999999999"]
+    });
+    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "attendance", "att-unrelated"), {
+      childId: "child-unrelated", date: "2026-12-23", prayer: "Fajr", present: true
+    });
+  });
+
   const parentDb = env.authenticatedContext("parent-1", {
     phone_number: "+919876543210"
   }).firestore();
@@ -174,15 +184,6 @@ test("linked parent can read their child and attendance but cannot edit attendan
   }));
   await assertFails(updateDoc(attendanceRef, { present: false }));
   await assertFails(deleteDoc(attendanceRef));
-
-  await env.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "children", "child-unrelated"), {
-      name: "Unrelated Child", guardianPhones: ["+919999999999"]
-    });
-    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "attendance", "att-unrelated"), {
-      childId: "child-unrelated", date: "2026-12-23", prayer: "Fajr", present: true
-    });
-  });
   await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-unrelated")));
 
   const otherParentDb = env.authenticatedContext("parent-2", {
