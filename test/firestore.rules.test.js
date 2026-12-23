@@ -187,6 +187,20 @@ test("linked parent can submit a pending message for their child", async () => {
   }));
 });
 
+test("parents cannot approve their own notice but the active teacher can confirm it", async () => {
+  await seedMosqueAndChild();
+  const parentDb = env.authenticatedContext("parent-1", { phone_number: "+919876543210" }).firestore();
+  const messageRef = doc(collection(parentDb, "mosques", "mosque-1", "messages"), "parent-notice");
+  await assertSucceeds(setDoc(messageRef, {
+    childId: "child-1", phoneNumber: "+919876543210", text: "Prayed at home",
+    type: "گھر میں نماز ادا کی", attendanceDate: "2026-12-23", prayer: "فجر",
+    status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(messageRef, { status: "confirmed" }));
+  const teacherDb = env.authenticatedContext("teacher-1", { phone_number: "+919876543211" }).firestore();
+  await assertSucceeds(updateDoc(doc(teacherDb, "mosques", "mosque-1", "messages", "parent-notice"), { status: "confirmed" }));
+});
+
 test("teacher transfer preserves mosque record and removes old teacher edit access", async () => {
   await seedMosqueAndChild();
   const oldTeacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
