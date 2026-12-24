@@ -96,7 +96,6 @@ service cloud.firestore {
         && data.childId is string
         && data.childId.size() > 0
         && exists(/databases/$(database)/documents/mosques/$(mosqueId)/children/$(data.childId))
-        && get(/databases/$(database)/documents/mosques/$(mosqueId)/children/$(data.childId)).data.archived != true
         && hasValidDateShape(data.date)
         && data.prayer in ['فجر', 'ظہر', 'عصر', 'مغرب', 'عشاء']
         && data.status in ['حاضر', 'غیر حاضر']
