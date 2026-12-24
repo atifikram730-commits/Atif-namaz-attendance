@@ -638,6 +638,19 @@ test("attendance and parent notice dates must use a valid YYYY-MM-DD shape", asy
     childId: "child-1", date: "2026-12-24", prayer: "فجر",
     status: "حاضر", updatedAt: serverTimestamp()
   }));
+  await assertFails(setDoc(doc(attendance, "unknown-child"), {
+    childId: "missing-child", date: "2026-12-24", prayer: "فجر",
+    status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "children", "archived-child"), {
+      name: "Archived Child", guardianPhones: [], archived: true
+    });
+  });
+  await assertFails(setDoc(doc(attendance, "archived-child-attendance"), {
+    childId: "archived-child", date: "2026-12-24", prayer: "فجر",
+    status: "حاضر", updatedAt: serverTimestamp()
+  }));
   for (const date of ["2026-2-03", "2026/12/03", "2026-12-3", "not-a-date"]) {
     await assertFails(setDoc(doc(attendance, "bad-" + date.replace(/[^0-9]/g, "")), {
       childId: "child-1", date, prayer: "فجر",
