@@ -135,22 +135,36 @@ test("first signed-in teacher can create a mosque and its child records", async 
   await assertSucceeds(addChildWithCapacity(db, "new-mosque", "child-2", {
     name: "Child Two", guardianPhones: ["+919876543210", "+919876543211"]
   }));
-  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-3"), {
+  await assertFails(addChildWithCapacity(db, "new-mosque", "child-3", {
     name: "Child Three",
     guardianPhones: ["+919876543210", "+919876543211", "+919876543212"]
   }));
-  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-4"), {
-    name: "Child Four",
-    guardianPhones: ["not-a-phone"]
+  await assertFails(addChildWithCapacity(db, "new-mosque", "child-4", {
+    name: "Child Four", guardianPhones: ["not-a-phone"]
   }));
-  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-5"), {
-    name: "Child Five",
-    guardianPhones: ["+919876543210"],
-    isAdmin: true
+  await assertFails(addChildWithCapacity(db, "new-mosque", "child-5", {
+    name: "Child Five", guardianPhones: ["+919876543210"], isAdmin: true
   }));
-  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-6"), {
-    name: "Child Six",
-    guardianPhones: ["+919876543210", "+919876543210"]
+  await assertFails(addChildWithCapacity(db, "new-mosque", "child-6", {
+    name: "Child Six", guardianPhones: ["+919876543210", "+919876543210"]
+  }));
+});
+
+
+test("Firestore enforces the 50 active-child limit and rejects counter-only changes", async () => {
+  await seedMosqueAndChild();
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "meta", "activeChildren"), {
+      activeCount: 50, lastChildId: "", lastOperation: "init", updatedAt: new Date()
+    });
+  });
+  const db = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
+  await assertFails(addChildWithCapacity(db, "mosque-1", "child-over-limit", {
+    name: "Over Limit", guardianPhones: []
+  }));
+  const capacityRef = doc(db, "mosques", "mosque-1", "meta", "activeChildren");
+  await assertFails(updateDoc(capacityRef, {
+    activeCount: 49, lastChildId: "child-1", lastOperation: "archive", updatedAt: serverTimestamp()
   }));
 });
 
@@ -482,7 +496,7 @@ test("teacher cannot save invalid guardian phone lists", async () => {
     guardianPhones: ["12345"]
   }));
 
-  await assertSucceeds(setDoc(doc(children, "two-valid-guardians"), {
+  await assertSucceeds(addChildWithCapacity(teacherDb, "mosque-1", "two-valid-guardians", {
     name: "Two Valid Guardians",
     guardianPhones: ["+919876543210", "+919876543211"]
   }));
