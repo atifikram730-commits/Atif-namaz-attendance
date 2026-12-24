@@ -283,7 +283,7 @@ test("linked parent can submit a pending message for their child", async () => {
   }));
 });
 
-test("parents cannot approve their own notice but the active teacher can confirm it", async () => {
+test("parents cannot review their own notice; active teacher can confirm or reject it", async () => {
   await seedMosqueAndChild();
   const parentDb = env.authenticatedContext("parent-1", { phone_number: "+919876543210" }).firestore();
   const messageRef = doc(collection(parentDb, "mosques", "mosque-1", "messages"), "parent-notice");
@@ -294,6 +294,7 @@ test("parents cannot approve their own notice but the active teacher can confirm
     status: "pending", createdAt: serverTimestamp()
   }));
   await assertFails(updateDoc(messageRef, { status: "confirmed" }));
+  await assertFails(updateDoc(messageRef, { status: "rejected" }));
   await assertFails(updateDoc(messageRef, {
     status: "confirmed", reviewedAt: serverTimestamp(), text: "Tampered notice"
   }));
@@ -314,13 +315,34 @@ test("parents cannot approve their own notice but the active teacher can confirm
   const teacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
   const teacherMessageRef = doc(teacherDb, "mosques", "mosque-1", "messages", "parent-notice");
   await assertSucceeds(updateDoc(teacherMessageRef, {
+    status: "rejected", reviewedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(teacherMessageRef, {
     status: "confirmed", reviewedAt: serverTimestamp()
   }));
   await assertFails(updateDoc(teacherMessageRef, {
-    text: "Changed after review", reviewedAt: serverTimestamp()
+    status: "pending", reviewedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(teacherMessageRef, {
+    status: "rejected", reviewedAt: serverTimestamp(), text: "Changed after review"
+  }));
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "messages", "confirm-notice"), {
+      childId: "child-1", phoneNumber: "+919876543210", text: "Prayed at home",
+      type: "گھر میں نماز ادا کی", date: "23/12/2026",
+      attendanceDate: "2026-12-23", prayer: "فجر",
+      status: "pending", createdAt: new Date()
+    });
+  });
+  const confirmRef = doc(teacherDb, "mosques", "mosque-1", "messages", "confirm-notice");
+  await assertSucceeds(updateDoc(confirmRef, {
+    status: "confirmed", reviewedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(confirmRef, {
+    status: "rejected", reviewedAt: serverTimestamp()
   }));
 });
-
 test("teacher transfer preserves mosque record and removes old teacher edit access", async () => {
   await seedMosqueAndChild();
   const oldTeacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
