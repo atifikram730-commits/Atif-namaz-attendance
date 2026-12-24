@@ -13,6 +13,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Production rules may only be deployed from the protected main branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: firebase-production
     steps:
