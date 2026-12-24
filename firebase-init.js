@@ -15,7 +15,7 @@
     const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
     window.atifFirebase = { app, auth: firebase.auth(), firestore: firebase.firestore() };
     const el = document.getElementById('firebaseStatus');
-    if (el) el.textContent = 'Firebase ایپ کامیابی سے شروع ہو گئی ہے۔ ڈیٹابیس ابھی حفاظتی اصولوں کے تحت بند ہے؛ آن لائن ریکارڈ ابھی فعال نہیں۔';
+    if (el) el.textContent = 'Firebase ایپ شروع ہو گئی ہے۔ OTP اور آن لائن ریکارڈ کے لیے Firebase Auth کی ترتیب اور منظور شدہ Firestore Rules کی اشاعت ضروری ہے۔';
   } catch (err) {
     console.error('Firebase initialization:', err);
     const el = document.getElementById('firebaseStatus');
