@@ -342,7 +342,7 @@ if(window.atifFirebase?.auth){
     stopMosqueRecordSync();
     activeMosqueId=null;
     $('createMosquePanel').hidden=true;
-    $('resumeTeacherSession').hidden=true;
+    $('resumeTeacherSession').hidden=true;$('signOutAccount').hidden=true;
     parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
     if(user?.phoneNumber){
       $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;$('signOutAccount').hidden=false;
