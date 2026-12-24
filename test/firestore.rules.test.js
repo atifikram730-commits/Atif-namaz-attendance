@@ -260,6 +260,9 @@ test("parents cannot approve their own notice but the active teacher can confirm
     status: "pending", createdAt: serverTimestamp()
   }));
   await assertFails(updateDoc(messageRef, { status: "confirmed" }));
+  await assertFails(updateDoc(messageRef, {
+    status: "confirmed", reviewedAt: serverTimestamp(), text: "Tampered notice"
+  }));
   await assertFails(deleteDoc(messageRef));
   await assertFails(getDoc(messageRef));
 
@@ -275,7 +278,13 @@ test("parents cannot approve their own notice but the active teacher can confirm
   }));
 
   const teacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
-  await assertSucceeds(updateDoc(doc(teacherDb, "mosques", "mosque-1", "messages", "parent-notice"), { status: "confirmed" }));
+  const teacherMessageRef = doc(teacherDb, "mosques", "mosque-1", "messages", "parent-notice");
+  await assertSucceeds(updateDoc(teacherMessageRef, {
+    status: "confirmed", reviewedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(teacherMessageRef, {
+    text: "Changed after review", reviewedAt: serverTimestamp()
+  }));
 });
 
 test("teacher transfer preserves mosque record and removes old teacher edit access", async () => {
