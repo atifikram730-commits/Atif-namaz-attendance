@@ -9,7 +9,8 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
   event.waitUntil(
     caches.keys().then(keys=>Promise.all(
-      keys.filter(key=>key!==CACHE).map(key=>caches.delete(key))
+      // Remove only previous Atif Namaz shell caches; preserve other apps' caches.
+      keys.filter(key=>key.startsWith('atif-namaz-shell-')&&key!==CACHE).map(key=>caches.delete(key))
     ))
   );
   self.clients.claim();
