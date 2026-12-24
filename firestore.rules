@@ -193,6 +193,7 @@ service cloud.firestore {
         allow read: if metaId == 'activeChildren' && isActiveTeacher(mosqueId);
         allow create: if metaId == 'activeChildren'
           && hasVerifiedPhone()
+          && !exists(mosquePath(mosqueId))
           && getAfter(mosquePath(mosqueId)).data.activeTeacherUid == request.auth.uid
           && request.resource.data.keys().hasOnly([
             'activeCount', 'lastChildId', 'lastOperation', 'updatedAt'
@@ -209,6 +210,9 @@ service cloud.firestore {
           && request.resource.data.keys().hasAll([
             'activeCount', 'lastChildId', 'lastOperation', 'updatedAt'
           ])
+          && request.resource.data.activeCount is int
+          && request.resource.data.activeCount >= 0
+          && request.resource.data.activeCount <= 50
           && request.resource.data.lastChildId is string
           && request.resource.data.updatedAt == request.time
           && (
