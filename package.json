@@ -1,0 +1,13 @@
+{
+  "name": "atif-namaz-attendance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:rules": "firebase emulators:exec --only firestore --project atif-namaz-hajri-rules-test \"node --test test/firestore.rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "3.0.3",
+    "firebase": "10.14.1",
+    "firebase-tools": "13.29.2"
+  }
+}

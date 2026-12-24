@@ -1,0 +1,662 @@
+import { after, before, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds
+} from "@firebase/rules-unit-testing";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  where,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  addDoc,
+  serverTimestamp,
+  writeBatch
+} from "firebase/firestore";
+
+const projectId = "atif-namaz-hajri-rules-test";
+let env;
+
+before(async () => {
+  const rules = await readFile(new URL("../firestore.rules", import.meta.url), "utf8");
+  env = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules }
+  });
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+});
+
+after(async () => {
+  await env.cleanup();
+});
+
+async function seedMosqueAndChild() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "mosques", "mosque-1"), {
+      name: "Test Mosque",
+      ownerUid: "teacher-old",
+      activeTeacherUid: "teacher-old",
+      pendingTeacherPhone: null,
+      pendingTeacherName: null,
+      teacherName: "Old Teacher"
+    });
+    await setDoc(doc(db, "teacherProfiles", "teacher-old"), {
+      mosqueId: "mosque-1",
+      phoneNumber: "+919876543212",
+      createdAt: new Date()
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "children", "child-1"), {
+      name: "Test Child",
+      guardianPhones: ["+919876543210"]
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-1"), {
+      childId: "child-1",
+      date: "2026-12-23",
+      prayer: "فجر",
+      status: "حاضر",
+      updatedAt: new Date()
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "children", "child-unrelated"), {
+      name: "Unrelated Child",
+      guardianPhones: ["+919999999999"]
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-unrelated"), {
+      childId: "child-unrelated",
+      date: "2026-12-23",
+      prayer: "فجر",
+      status: "حاضر",
+      updatedAt: new Date()
+    });
+  });
+}
+
+test("unauthenticated users cannot read mosque data", async () => {
+  await seedMosqueAndChild();
+  const db = env.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, "mosques", "mosque-1")));
+  await assertFails(getDoc(doc(db, "mosques", "mosque-1", "children", "child-1")));
+  await assertFails(getDoc(doc(db, "mosques", "mosque-1", "attendance", "att-1")));
+  await assertFails(setDoc(doc(db, "mosques", "mosque-1", "attendance", "anonymous-attendance"), {
+    childId: "child-1", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
+  }));
+});
+
+test("first signed-in teacher can create a mosque and its child records", async () => {
+  const db = env.authenticatedContext("teacher-first", { phone_number: "+919876543210" }).firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", "new-mosque"), {
+    name: "My Mosque",
+    ownerUid: "teacher-first",
+    activeTeacherUid: "teacher-first",
+    pendingTeacherPhone: null
+  });
+  batch.set(doc(db, "teacherProfiles", "teacher-first"), {
+    mosqueId: "new-mosque",
+    phoneNumber: "+919876543210",
+    createdAt: serverTimestamp()
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(getDoc(doc(db, "teacherProfiles", "teacher-first")));
+  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-1"), {
+    name: "Child One",
+    guardianPhones: ["+919876543210"]
+  }));
+  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-2"), {
+    name: "Child Two",
+    guardianPhones: ["+919876543210", "+919876543211"]
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-3"), {
+    name: "Child Three",
+    guardianPhones: ["+919876543210", "+919876543211", "+919876543212"]
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-4"), {
+    name: "Child Four",
+    guardianPhones: ["not-a-phone"]
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-5"), {
+    name: "Child Five",
+    guardianPhones: ["+919876543210"],
+    isAdmin: true
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-6"), {
+    name: "Child Six",
+    guardianPhones: ["+919876543210", "+919876543210"]
+  }));
+});
+
+test("a teacher can check only their own empty lookup profile", async () => {
+  const ownDb = env.authenticatedContext("teacher-empty", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const otherDb = env.authenticatedContext("another-teacher", {
+    phone_number: "+919876543211"
+  }).firestore();
+
+  const ownProfile = await assertSucceeds(getDoc(doc(ownDb, "teacherProfiles", "teacher-empty")));
+  assert.equal(ownProfile.exists(), false);
+  await assertFails(getDoc(doc(otherDb, "teacherProfiles", "teacher-empty")));
+});
+
+test("mosque and teacher profile must be created atomically and cannot be claimed separately", async () => {
+  const db = env.authenticatedContext("teacher-solo", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, "mosques", "orphan-mosque"), {
+    name: "Orphan Mosque",
+    ownerUid: "teacher-solo",
+    activeTeacherUid: "teacher-solo",
+    pendingTeacherPhone: null
+  }));
+
+  await assertFails(setDoc(doc(db, "teacherProfiles", "teacher-solo"), {
+    mosqueId: "orphan-mosque",
+    phoneNumber: "+919876543210",
+    createdAt: serverTimestamp()
+  }));
+});
+
+test("linked parent can read their child and attendance but cannot edit attendance", async () => {
+  await seedMosqueAndChild();
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1")));
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
+  await assertSucceeds(getDocs(query(
+    collection(parentDb, "mosques", "mosque-1", "attendance"),
+    where("childId", "==", "child-1")
+  )));
+  const attendanceRef = doc(parentDb, "mosques", "mosque-1", "attendance", "att-1");
+  await assertFails(setDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "parent-created"), {
+    childId: "child-1", date: "2026-12-23", prayer: "ظہر", status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(attendanceRef, { status: "غیر حاضر", updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(attendanceRef));
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-unrelated")));
+
+  const otherParentDb = env.authenticatedContext("parent-2", {
+    phone_number: "+919999999999"
+  }).firestore();
+  await assertFails(getDoc(doc(otherParentDb, "mosques", "mosque-1", "children", "child-1")));
+});
+
+test("linked parent can submit a pending message for their child", async () => {
+  await seedMosqueAndChild();
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertSucceeds(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1",
+    type: "گھر میں نماز ادا کی",
+    text: "Prayed at home",
+    date: "23/12/2026",
+    attendanceDate: "2026-12-23",
+    prayer: "فجر",
+    phoneNumber: "+919876543210",
+    status: "pending",
+    createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Invalid extra field",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "pending",
+    createdAt: serverTimestamp(), isAdmin: true
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Bad prayer",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "نامعلوم",
+    phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "x".repeat(501),
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Wrong phone",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919999999999", status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Wrong status",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "confirmed", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "Bad date",
+    date: "23/12/2026", attendanceDate: "2026-12", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1", type: "گھر میں نماز ادا کی", text: "",
+    date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
+    phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+  }));
+});
+
+test("parents cannot approve their own notice but the active teacher can confirm it", async () => {
+  await seedMosqueAndChild();
+  const parentDb = env.authenticatedContext("parent-1", { phone_number: "+919876543210" }).firestore();
+  const messageRef = doc(collection(parentDb, "mosques", "mosque-1", "messages"), "parent-notice");
+  await assertSucceeds(setDoc(messageRef, {
+    childId: "child-1", phoneNumber: "+919876543210", text: "Prayed at home",
+    type: "گھر میں نماز ادا کی", date: "23/12/2026",
+    attendanceDate: "2026-12-23", prayer: "فجر",
+    status: "pending", createdAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(messageRef, { status: "confirmed" }));
+  await assertFails(updateDoc(messageRef, {
+    status: "confirmed", reviewedAt: serverTimestamp(), text: "Tampered notice"
+  }));
+  await assertFails(deleteDoc(messageRef));
+  await assertFails(getDoc(messageRef));
+
+  const unrelatedParentDb = env.authenticatedContext("unrelated-parent", {
+    phone_number: "+919999999999"
+  }).firestore();
+  await assertFails(addDoc(collection(unrelatedParentDb, "mosques", "mosque-1", "messages"), {
+    childId: "child-1",
+    phoneNumber: "+919999999999",
+    text: "Unlinked parent message",
+    status: "pending",
+    createdAt: serverTimestamp()
+  }));
+
+  const teacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
+  const teacherMessageRef = doc(teacherDb, "mosques", "mosque-1", "messages", "parent-notice");
+  await assertSucceeds(updateDoc(teacherMessageRef, {
+    status: "confirmed", reviewedAt: serverTimestamp()
+  }));
+  await assertFails(updateDoc(teacherMessageRef, {
+    text: "Changed after review", reviewedAt: serverTimestamp()
+  }));
+});
+
+test("teacher transfer preserves mosque record and removes old teacher edit access", async () => {
+  await seedMosqueAndChild();
+  const oldTeacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
+  const mosqueRef = doc(oldTeacherDb, "mosques", "mosque-1");
+
+  await assertSucceeds(updateDoc(mosqueRef, {
+    pendingTeacherPhone: "+919876543211",
+    pendingTeacherName: "New Teacher",
+    transferRequestedAt: serverTimestamp()
+  }));
+  const beforeAcceptance = await getDoc(mosqueRef);
+  assert.equal(beforeAcceptance.data().teacherName, "Old Teacher");
+  await assertFails(updateDoc(mosqueRef, {
+    pendingTeacherPhone: "invalid-number",
+    pendingTeacherName: "Another Teacher"
+  }));
+  await assertFails(updateDoc(mosqueRef, {
+    pendingTeacherPhone: "+919876543211",
+    pendingTeacherName: ""
+  }));
+
+  const newTeacherDb = env.authenticatedContext("teacher-new", { phone_number: "+919876543211" }).firestore();
+  const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
+  const mismatchedBatch = writeBatch(newTeacherDb);
+  mismatchedBatch.update(newTeacherMosqueRef, {
+    activeTeacherUid: "teacher-new", pendingTeacherPhone: null,
+    pendingTeacherName: null, teacherName: "Different Name", updatedAt: serverTimestamp()
+  });
+  mismatchedBatch.set(doc(newTeacherDb, "teacherProfiles", "teacher-new"), {
+    mosqueId: "mosque-1", phoneNumber: "+919876543211", createdAt: serverTimestamp()
+  });
+  await assertFails(mismatchedBatch.commit());
+
+  const transferBatch = writeBatch(newTeacherDb);
+  transferBatch.update(newTeacherMosqueRef, {
+    activeTeacherUid: "teacher-new",
+    pendingTeacherPhone: null,
+    pendingTeacherName: null,
+    teacherName: "New Teacher",
+    updatedAt: serverTimestamp()
+  });
+  transferBatch.set(doc(newTeacherDb, "teacherProfiles", "teacher-new"), {
+    mosqueId: "mosque-1",
+    phoneNumber: "+919876543211",
+    createdAt: serverTimestamp()
+  });
+  await assertSucceeds(transferBatch.commit());
+  await assertSucceeds(getDoc(doc(newTeacherDb, "teacherProfiles", "teacher-new")));
+  // The old teacher may still read their own private lookup profile, but it grants no mosque access.
+  await assertSucceeds(getDoc(doc(oldTeacherDb, "teacherProfiles", "teacher-old")));
+  await assertFails(getDoc(mosqueRef));
+  await assertFails(getDoc(doc(oldTeacherDb, "mosques", "mosque-1", "children", "child-1")));
+  const attendanceRef = doc(oldTeacherDb, "mosques", "mosque-1", "attendance", "att-1");
+  await assertFails(getDoc(attendanceRef));
+  await assertFails(updateDoc(attendanceRef, { status: "غیر حاضر", updatedAt: serverTimestamp() }));
+  const newAttendanceRef = doc(newTeacherDb, "mosques", "mosque-1", "attendance", "att-1");
+  await assertSucceeds(getDoc(newAttendanceRef));
+  await assertSucceeds(updateDoc(newAttendanceRef, { status: "غیر حاضر", updatedAt: serverTimestamp() }));
+
+  await assertFails(updateDoc(mosqueRef, { name: "Changed by old teacher" }));
+  await assertSucceeds(updateDoc(newTeacherMosqueRef, { name: "Updated by new teacher" }));
+
+  const child = await getDoc(doc(newTeacherDb, "mosques", "mosque-1", "children", "child-1"));
+  assert.equal(child.exists(), true);
+  assert.equal(child.data().name, "Test Child");
+});
+
+
+test("teacher can archive and restore a child without deleting attendance history", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  const childRef = doc(teacherDb, "mosques", "mosque-1", "children", "child-1");
+  const attendanceRef = doc(teacherDb, "mosques", "mosque-1", "attendance", "att-1");
+
+  await assertFails(deleteDoc(childRef));
+  await assertSucceeds(getDoc(childRef));
+  await assertSucceeds(updateDoc(childRef, { archived: true }));
+  const archivedChild = await getDoc(childRef);
+  assert.equal(archivedChild.data().archived, true);
+  await assertSucceeds(getDoc(attendanceRef));
+
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const parentChild = await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  assert.equal(parentChild.data().archived, true);
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
+
+  await assertSucceeds(updateDoc(childRef, { archived: false }));
+  const restoredChild = await getDoc(childRef);
+  assert.equal(restoredChild.data().archived, false);
+  await assertSucceeds(getDoc(attendanceRef));
+});
+
+test("teacher can correct a child's name while preserving attendance and parent linkage", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  const childRef = doc(teacherDb, "mosques", "mosque-1", "children", "child-1");
+  const attendanceRef = doc(teacherDb, "mosques", "mosque-1", "attendance", "att-1");
+
+  await assertSucceeds(updateDoc(childRef, { name: "Corrected Child" }));
+  const child = await getDoc(childRef);
+  assert.equal(child.data().name, "Corrected Child");
+  assert.deepEqual(child.data().guardianPhones, ["+919876543210"]);
+  await assertSucceeds(getDoc(attendanceRef));
+  await assertFails(updateDoc(childRef, { name: "" }));
+  await assertFails(updateDoc(childRef, { name: "x".repeat(81) }));
+
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const parentChild = await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  assert.equal(parentChild.data().name, "Corrected Child");
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
+});
+
+test("active teacher can create and read mosque child and attendance records", async () => {
+  const db = env.authenticatedContext("teacher-cloud", { phone_number: "+919876543210" }).firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", "cloud-mosque"), {
+    name: "Cloud Mosque", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud", pendingTeacherPhone: null
+  });
+  batch.set(doc(db, "teacherProfiles", "teacher-cloud"), {
+    mosqueId: "cloud-mosque", phoneNumber: "+919876543210", createdAt: serverTimestamp()
+  });
+  await assertSucceeds(batch.commit());
+  const childRef = doc(db, "mosques", "cloud-mosque", "children", "child-cloud");
+  await assertSucceeds(setDoc(childRef, { name: "Cloud Child", father: "Parent", contactPhone: "+919876543211", serial: "0001", created: "2026-12-23", guardianPhones: [] }));
+  const attendanceRef = doc(db, "mosques", "cloud-mosque", "attendance", "record-cloud");
+  await assertSucceeds(setDoc(attendanceRef, { childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp() }));
+  const readBack = await getDoc(attendanceRef);
+  assert.equal(readBack.data().status, "حاضر");
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "bad-prayer"), {
+    childId: "child-cloud", date: "2026-12-23", prayer: "Unknown", status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "bad-status"), {
+    childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "unknown", updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "empty-child"), {
+    childId: "", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "extra-field"), {
+    childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", present: true, updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(db, "mosques", "cloud-mosque", "attendance", "bad-date"), {
+    childId: "child-cloud", date: "2026-2-30", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp()
+  }));
+});
+
+test("teacher cannot save invalid guardian phone lists", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
+  const children = collection(teacherDb, "mosques", "mosque-1", "children");
+
+  await assertFails(setDoc(doc(children, "too-many-guardians"), {
+    name: "Too Many Guardians",
+    guardianPhones: ["+919876543210", "+919876543211", "+919876543213"]
+  }));
+
+  await assertFails(setDoc(doc(children, "duplicate-guardians"), {
+    name: "Duplicate Guardians",
+    guardianPhones: ["+919876543210", "+919876543210"]
+  }));
+
+  await assertFails(setDoc(doc(children, "invalid-guardian"), {
+    name: "Invalid Guardian",
+    guardianPhones: ["12345"]
+  }));
+
+  await assertSucceeds(setDoc(doc(children, "two-valid-guardians"), {
+    name: "Two Valid Guardians",
+    guardianPhones: ["+919876543210", "+919876543211"]
+  }));
+});
+
+
+test("parent messages must belong to a linked child and verified phone", async () => {
+  await seedMosqueAndChild();
+  const parentDb = env.authenticatedContext("parent-verified", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const messages = collection(parentDb, "mosques", "mosque-1", "messages");
+
+  await assertFails(addDoc(messages, {
+    childId: "child-unknown",
+    phoneNumber: "+919876543210",
+    text: "Unlinked child",
+    status: "pending",
+    createdAt: serverTimestamp()
+  }));
+
+  await assertFails(addDoc(messages, {
+    childId: "child-1",
+    phoneNumber: "+919999999999",
+    text: "Spoofed phone",
+    status: "pending",
+    createdAt: serverTimestamp()
+  }));
+
+  await assertFails(addDoc(messages, {
+    childId: "child-1",
+    phoneNumber: "+919876543210",
+    text: "Self-approved notice",
+    status: "confirmed",
+    createdAt: serverTimestamp()
+  }));
+});
+
+
+test("one verified guardian can read multiple linked siblings but not an unrelated child", async () => {
+  await seedMosqueAndChild();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "mosques", "mosque-1", "children", "child-2"), {
+      name: "Sibling Child",
+      guardianPhones: ["+919876543210", "+919876543211"]
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "children", "child-3"), {
+      name: "Unrelated Child",
+      guardianPhones: ["+919999999999"]
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-child-2"), {
+      childId: "child-2",
+      date: "2026-12-23",
+      prayer: "ظہر",
+      status: "حاضر",
+      updatedAt: new Date()
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "attendance", "att-child-3"), {
+      childId: "child-3",
+      date: "2026-12-23",
+      prayer: "عصر",
+      status: "حاضر",
+      updatedAt: new Date()
+    });
+  });
+
+  const parentDb = env.authenticatedContext("parent-siblings", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const attendance = collection(parentDb, "mosques", "mosque-1", "attendance");
+
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-1")));
+  await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-2")));
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-1", "children", "child-3")));
+
+  // The same verified guardian can read attendance for each linked sibling.
+  const siblingAttendance = await assertSucceeds(getDocs(query(
+    attendance,
+    where("childId", "==", "child-2")
+  )));
+  assert.equal(siblingAttendance.size, 1);
+  assert.equal(siblingAttendance.docs[0].id, "att-child-2");
+
+  // A query for an unrelated child, or an unconstrained query, must not expose records.
+  await assertFails(getDocs(query(attendance, where("childId", "==", "child-3"))));
+  await assertFails(getDocs(attendance));
+});
+
+
+test("teacher lookup profiles cannot be modified or deleted by the profile owner", async () => {
+  const teacherDb = env.authenticatedContext("teacher-profile-owner", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "teacherProfiles", "teacher-profile-owner"), {
+      mosqueId: "mosque-1",
+      phoneNumber: "+919876543210",
+      createdAt: new Date()
+    });
+  });
+
+  const profileRef = doc(teacherDb, "teacherProfiles", "teacher-profile-owner");
+  await assertSucceeds(getDoc(profileRef));
+  await assertFails(updateDoc(profileRef, { mosqueId: "another-mosque" }));
+  await assertFails(updateDoc(profileRef, { phoneNumber: "+919999999999" }));
+  const { deleteDoc } = await import("firebase/firestore");
+  await assertFails(deleteDoc(profileRef));
+});
+
+
+test("mosque records cannot be deleted and unauthenticated users cannot create teacher profiles", async () => {
+  await seedMosqueAndChild();
+
+  const anonymousDb = env.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(anonymousDb, "teacherProfiles", "forged-teacher"), {
+    mosqueId: "mosque-1",
+    phoneNumber: "+919876543210",
+    createdAt: serverTimestamp()
+  }));
+
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  await assertFails(deleteDoc(doc(teacherDb, "mosques", "mosque-1")));
+});
+
+test("a parent cannot read child or attendance records from another mosque", async () => {
+  await seedMosqueAndChild();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "mosques", "mosque-2"), {
+      name: "Other Mosque",
+      ownerUid: "teacher-other",
+      activeTeacherUid: "teacher-other",
+      pendingTeacherPhone: null,
+      pendingTeacherName: null,
+      teacherName: "Other Teacher"
+    });
+    await setDoc(doc(db, "mosques", "mosque-2", "children", "child-other"), {
+      name: "Other Mosque Child",
+      guardianPhones: ["+919999999999"]
+    });
+    await setDoc(doc(db, "mosques", "mosque-2", "attendance", "att-other"), {
+      childId: "child-other",
+      date: "2026-12-23",
+      prayer: "فجر",
+      status: "حاضر",
+      updatedAt: new Date()
+    });
+  });
+
+  const parentDb = env.authenticatedContext("parent-mosque-one", {
+    phone_number: "+919876543210"
+  }).firestore();
+
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-2", "children", "child-other")));
+  await assertFails(getDoc(doc(parentDb, "mosques", "mosque-2", "attendance", "att-other")));
+  await assertFails(getDocs(query(
+    collection(parentDb, "mosques", "mosque-2", "attendance"),
+    where("childId", "==", "child-other")
+  )));
+});
+
+
+test("attendance and parent notice dates must use a valid YYYY-MM-DD shape", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  const attendance = collection(teacherDb, "mosques", "mosque-1", "attendance");
+
+  await assertSucceeds(setDoc(doc(attendance, "valid-date-shape"), {
+    childId: "child-1", date: "2026-12-24", prayer: "فجر",
+    status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(attendance, "unknown-child"), {
+    childId: "missing-child", date: "2026-12-24", prayer: "فجر",
+    status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  for (const date of ["2026-2-03", "2026/12/03", "2026-12-3", "not-a-date"]) {
+    await assertFails(setDoc(doc(attendance, "bad-" + date.replace(/[^0-9]/g, "")), {
+      childId: "child-1", date, prayer: "فجر",
+      status: "حاضر", updatedAt: serverTimestamp()
+    }));
+  }
+
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+  for (const attendanceDate of ["2026-2-24", "2026/12/24", "2026-12-4"]) {
+    await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+      childId: "child-1", type: "گھر میں نماز ادا کی", text: "Date validation test",
+      date: "24/12/2026", attendanceDate, prayer: "فجر",
+      phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+    }));
+  }
+});

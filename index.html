@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#075b48">
+  <meta name="description" content="عاطف نماز حاضری — مسجد کے طلبہ، پانچ وقت کی نماز، حاضری اور رپورٹس کے لیے اردو ایپ۔">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <title>عاطف نماز حاضری</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
@@ -16,16 +19,15 @@
       <h1>عاطف نماز حاضری</h1>
       <p id="mosqueHeader">مسجد کا نام درج کریں</p>
     </div>
-    <span class="demo-tag">نسخہ نمبر 2 — ابتدائی نمونہ</span>
+    <span class="demo-tag">Firebase تیاری اور حفاظتی جانچ</span>
   </header>
 
   <main>
     <section id="firebaseStatus" class="notice" aria-live="polite">Firebase سے رابطہ چیک ہو رہا ہے…</section>
     <section class="notice">
       <strong>اہم وضاحت:</strong>
-      یہ ابتدائی نمونہ ہے۔ اس میں درج معلومات اسی براؤزر/موبائل میں محفوظ ہوتی ہیں۔
-      حقیقی OTP، محفوظ آن لائن ڈیٹابیس، والدین کے موبائل پر ہم وقت ریکارڈ اور حقیقی اطلاعات
-      فعال کرنے سے پہلے سرور اور تصدیق کا نظام جوڑنا ضروری ہے۔
+      یہ تعمیراتی ورژن ہے۔ استاد اور والدین کے OTP، مسجد کے الگ ریکارڈ، حاضری کی ہم وقت کاری اور والدین کی محدود رسائی کے لیے Firebase انضمام کوڈ شامل ہے۔
+      تاہم Firestore کے حفاظتی قواعد کی حتمی جانچ اور مجاز اشاعت، پھر ایپ کی تعیناتی مکمل ہونے تک حقیقی بچوں کا ڈیٹا درج نہ کریں۔ استاد کی تصویر اور فیڈبیک فی الحال اسی موبائل میں محفوظ ہوتے ہیں۔
     </section>
 
     <nav class="tabs" aria-label="مرکزی مینو">
@@ -63,11 +65,14 @@
       <form id="studentForm" class="panel form-grid">
         <label>بچے کا پورا نام<input id="studentName" required maxlength="80" placeholder="مثلاً محمد فیض آصف"></label>
         <label>والد کا نام<input id="fatherName" maxlength="80" placeholder="والد کا نام"></label>
-        <label>سرپرست کا موبائل نمبر<input id="parentPhone" inputmode="tel" maxlength="16" placeholder="صرف رابطے کے لیے"></label>
+        <label>پہلے سرپرست کا موبائل نمبر (اختیاری)<input id="parentPhone" inputmode="tel" maxlength="16" placeholder="مثلاً 9876543210"></label>
+        <label>دوسرے سرپرست کا موبائل نمبر (اختیاری)<input id="parentPhone2" inputmode="tel" maxlength="16" placeholder="دوسرا نمبر، اگر ہو"></label>
+        <p class="muted">زیادہ سے زیادہ دو نمبر درج کریں۔ نمبر صرف فارمیٹ کے مطابق محفوظ ہوں گے؛ والدین کی رسائی تبھی ملے گی جب وہ اپنے نمبر پر OTP سے لاگ اِن کریں گے۔</p>
         <button class="primary" type="submit">طالب علم شامل کریں اور QR بنائیں</button>
       </form>
       <div class="list-heading"><h3>درج شدہ طلبہ</h3><span id="studentCount">0 / 50</span></div>
       <div id="studentList" class="student-list"></div>
+      <p class="muted">طالب علم کو حذف کرنے کے بجائے آرکائیو کریں؛ اس کی پرانی حاضری اور پیغامات محفوظ رہیں گے۔ ضرورت پر دوبارہ فعال بھی کیا جا سکتا ہے۔</p>
     </section>
 
     <section id="attendance" class="view">
@@ -106,39 +111,87 @@
         <label>طالب علم<select id="reportStudent"><option value="">طالب علم منتخب کریں</option></select></label>
         <label>مہینہ<input type="month" id="reportMonth"></label>
       </div>
+      <div class="button-row report-actions"><button id="exportStudentReport" class="secondary" type="button">Excel کے لیے CSV محفوظ کریں</button><button id="printStudentReport" class="primary" type="button">پرنٹ / PDF</button></div>
       <div id="reportResult" class="panel muted">رپورٹ دیکھنے کے لیے طالب علم اور مہینہ منتخب کریں۔</div>
     </section>
 
     <section id="accounts" class="view">
-      <div class="section-heading"><div><h2>مسجد اور والدین کا لاگ اِن</h2><p>لاگ اِن اسکرین کا پیشگی نمونہ</p></div></div>
+      <div class="section-heading"><div><h2>مسجد اور والدین کا لاگ اِن</h2><p>استاد اور والدین کے الگ محفوظ لاگ اِن</p></div></div>
       <div class="panel form-grid">
         <h3>مسجد / استاد کا لاگ اِن</h3>
         <label>مسجد کا رجسٹرڈ موبائل نمبر<input id="mosqueLoginPhone" inputmode="tel" placeholder="موبائل نمبر"></label>
-        <button id="mosqueLoginDemo" class="primary" type="button">OTP حاصل کریں — نمونہ</button>
-        <p class="muted">ہر مسجد کا اپنا اکاؤنٹ اور اپنا ڈیٹا ہوگا۔ حقیقی OTP اور لاگ اِن Firebase کے بعد فعال ہوں گے۔</p>
+        <button id="mosqueLoginDemo" class="primary" type="button">موبائل پر OTP بھیجیں</button>
+        <div id="recaptcha-container"></div>
+        <label id="teacherOtpWrap" hidden>موصولہ OTP درج کریں<input id="teacherOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ہندسوں کا کوڈ"></label>
+        <button id="verifyTeacherOtp" class="secondary" type="button" hidden>OTP کی تصدیق کریں</button>
+        <button id="resumeTeacherSession" class="primary" type="button" hidden>استاد کا محفوظ اکاؤنٹ کھولیں</button>
+        <p id="teacherAuthStatus" class="muted" aria-live="polite">استاد کا موبائل نمبر درج کرکے OTP حاصل کریں۔</p>
+        <div id="createMosquePanel" class="panel form-grid" hidden>
+          <h3>نئی مسجد رجسٹر کریں</h3>
+          <label>مسجد کا نام<input id="newMosqueName" required maxlength="100" placeholder="مسجد کا نام"></label>
+          <button id="createMosqueButton" class="primary" type="button">مسجد کا محفوظ اکاؤنٹ بنائیں</button>
+          <p class="muted">یہ صرف خالی مسجد اکاؤنٹ بنائے گا۔ پرانا مقامی ڈیٹا خودکار طور پر اپ لوڈ نہیں ہوگا۔</p>
+        </div>
+        <p class="muted">OTP استاد کی شناخت کرتا ہے۔ فعال استاد کے لاگ اِن کے بعد طلبہ اور حاضری اسی مسجد کے محفوظ Firebase ریکارڈ سے منسلک ہوتے ہیں۔ سرپرست کے نمبر کو OTP تصدیق سے پہلے والدین کی اجازت نہیں سمجھا جائے گا۔</p>
       </div>
       <div class="panel form-grid">
         <h3>والدین / سرپرست کا لاگ اِن</h3>
         <label>سرپرست کا موبائل نمبر<input id="parentLoginPhone" inputmode="tel" placeholder="سرپرست کا موبائل نمبر"></label>
-        <button id="parentLoginDemo" class="secondary" type="button">OTP حاصل کریں — نمونہ</button>
-        <p class="muted">ایک ہی موبائل نمبر سے دو، تین، چار یا مزید منسلک بچوں کی الگ الگ رپورٹس دیکھی جا سکیں گی۔ والدین کو حاضری بدلنے کا اختیار نہیں ہوگا۔</p>
-        <h3>منسلک بچوں کی رپورٹ کا نمونہ</h3>
+        <button id="parentLoginDemo" class="secondary" type="button">والدین کو OTP بھیجیں</button>
+        <div id="parent-recaptcha-container"></div>
+        <label id="parentOtpWrap" hidden>موصولہ OTP درج کریں<input id="parentOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ہندسوں کا کوڈ"></label>
+        <button id="verifyParentOtp" class="secondary" type="button" hidden>والدین کے OTP کی تصدیق کریں</button>
+        <button id="activateParentSession" class="primary" type="button" hidden>والدین کا محدود اکاؤنٹ فعال کریں</button>
+        <p id="parentAuthStatus" class="muted" aria-live="polite">والدین اپنے نمبر سے OTP حاصل کریں۔</p>
+        <div id="parentQrPanel" hidden class="panel form-grid">
+          <h3>بچے کا مسجد والا QR شامل کریں</h3>
+          <video id="parentCameraPreview" playsinline muted aria-label="والدین کا QR کیمرہ"></video>
+          <div class="button-row"><button id="startParentQrScan" class="primary" type="button">کیمرے سے QR اسکین کریں</button><button id="stopParentQrScan" class="secondary" type="button" disabled>اسکین روکیں</button></div>
+          <p id="parentQrScanStatus" class="muted" aria-live="polite">کیمرہ شروع کرنے کے لیے بٹن دبائیں، یا نیچے کوڈ درج کریں۔</p>
+          <label>QR میں موجود کوڈ درج کریں<input id="parentQrToken" autocomplete="off" placeholder="ATIF-CHILD:مسجد-ID:بچہ-ID"></label>
+          <button id="addParentQr" class="secondary" type="button">بچہ منسلک کریں</button>
+          <p class="muted">QR کوڈ مسجد کے استاد سے حاصل کریں۔ ہر بھائی یا بہن کا QR الگ شامل کریں۔ صرف آپ کے تصدیق شدہ نمبر سے منسلک بچوں کی معلومات کھلیں گی۔</p>
+        </div>
+        <p class="muted">والدین صرف منسلک بچوں کی حاضری دیکھ سکتے ہیں؛ حاضری میں تبدیلی کا اختیار نہیں ہوگا۔</p>
+        <h3>منسلک بچوں کی رپورٹس</h3>
         <div id="parentChildrenPreview" class="student-list"></div>
+        <div class="panel form-grid">
+          <h3>استاد کو نماز کی اطلاع بھیجیں</h3>
+          <label>بچہ منتخب کریں<select id="parentMessageChild"><option value="">پہلے QR منسلک کریں</option></select></label>
+          <label>اطلاع کی قسم<select id="parentMessageType"><option>گھر میں نماز ادا کی</option><option>دوسری مسجد میں نماز ادا کی</option><option>غیر حاضری کی اطلاع</option><option>استاد کے لیے پیغام</option></select></label>
+          <label>نماز کی تاریخ<input id="parentMessageDate" type="date"></label>
+          <label>نماز منتخب کریں<select id="parentMessagePrayer"><option>فجر</option><option>ظہر</option><option>عصر</option><option>مغرب</option><option>عشاء</option></select></label>
+          <label>تفصیل<textarea id="parentMessageText" rows="3" maxlength="500" placeholder="استاد کے لیے مختصر اطلاع لکھیں"></textarea></label>
+          <button id="sendParentMessage" class="primary" type="button">استاد کو اطلاع بھیجیں</button>
+          <p id="parentMessageStatus" class="muted" aria-live="polite">یہ اطلاع استاد کو زیرِ تصدیق پیغام کے طور پر ملے گی؛ حاضری خودکار طور پر تبدیل نہیں ہوگی۔</p>
+        </div>
       </div>
-      <div class="panel">
-        <h3>استاد کی تبدیلی</h3>
-        <p class="muted">نئے استاد کو اسی مسجد کے اکاؤنٹ میں اجازت دی جائے گی۔ مسجد کا سابقہ ریکارڈ برقرار رہے گا؛ یہ عمل Firebase کے محفوظ اختیارات سے ہوگا۔</p>
+      <div class="panel form-grid">
+        <h3>استاد کی محفوظ تبدیلی</h3>
+        <p class="muted">موجودہ فعال استاد نئے استاد کا تصدیق شدہ موبائل نمبر درج کرکے نامزد کرے۔ نئے استاد کو مسجد کا شناختی کوڈ دے دیں۔ قبول کرنے کے لیے نئے استاد کو اپنے OTP والے اکاؤنٹ سے لاگ اِن ہونا ہوگا۔</p>
+        <label>اس مسجد کا شناختی کوڈ<input id="transferMosqueId" readonly placeholder="استاد کے لاگ اِن کے بعد دکھائی دے گا"></label>
+        <button id="copyTransferMosqueId" class="secondary" type="button">مسجد کا شناختی کوڈ کاپی کریں</button>
+        <label>نئے استاد کا نام<input id="nomineeTeacherName" maxlength="80" placeholder="نئے استاد کا نام"></label>
+        <label>نئے استاد کا تصدیق شدہ موبائل نمبر<input id="nomineeTeacherPhone" inputmode="tel" placeholder="+919876543210"></label>
+        <button id="nominateTeacherButton" class="primary" type="button">نئے استاد کو نامزد کریں</button>
+        <p id="teacherTransferStatus" class="muted" aria-live="polite">نامزدگی کے بعد موجودہ استاد کی رسائی قبولیت تک برقرار رہے گی۔</p>
+        <hr>
+        <h3>نئے استاد کے لیے</h3>
+        <label>موصولہ مسجد شناختی کوڈ<input id="acceptTransferMosqueId" autocomplete="off" placeholder="مسجد کا شناختی کوڈ درج کریں"></label>
+        <label>نامزدگی میں درج وہی نام<input id="acceptTransferTeacherName" maxlength="80" placeholder="موجودہ استاد کا درج کردہ نام"></label>
+        <p class="muted">قبولیت کے وقت وہی نام درج کریں جو موجودہ استاد نے نامزدگی میں لکھا ہے۔</p>
+        <button id="acceptTeacherTransferButton" class="primary" type="button">نامزدگی قبول کرکے استاد بنیں</button>
       </div>
     </section>
 
     <section id="messages" class="view">
-      <div class="section-heading"><div><h2>والدین کے پیغامات</h2><p>والدین کی اطلاع اور پیغام کا نمونہ</p></div></div>
+      <div class="section-heading"><div><h2>والدین کے پیغامات</h2><p>والدین کی اطلاع اور استاد کی تصدیق</p></div></div>
       <div class="panel form-grid">
         <label>بچے کا نام<select id="messageStudent"><option value="">طالب علم منتخب کریں</option></select></label>
         <label>پیغام کی قسم<select id="messageType"><option>چھٹی / غیر حاضری کی اطلاع</option><option>گھر میں نماز ادا کرنے کی اطلاع</option><option>دوسری مسجد میں نماز ادا کرنے کی اطلاع</option><option>عام پیغام</option></select></label>
         <label>تفصیل<textarea id="messageText" rows="3" placeholder="اپنا پیغام لکھیں"></textarea></label>
         <button id="sendDemoMessage" class="primary" type="button">نمونہ پیغام محفوظ کریں</button>
-        <p class="muted">یہ صرف اس موبائل پر پیغام کا نمونہ ہے۔ حقیقی والدین کے پیغامات Firebase کے بعد منسلک ہوں گے۔</p>
+        <p class="muted">استاد کے پیغامات مسجد کے Firebase ریکارڈ میں محفوظ ہوتے ہیں۔ والدین کی اطلاع زیرِ تصدیق حالت میں آئے گی؛ استاد ہی حاضری کی تبدیلی کریں گے۔</p>
       </div>
       <div class="list-heading"><h3>موصولہ پیغامات</h3></div><div id="messageList" class="student-list"></div>
     </section>
@@ -181,7 +234,7 @@
         <label>موجودہ استاد کا نام<input id="teacherName" placeholder="استاد کا نام"></label>
         <label>نئے استاد کا نام (تبدیلی کے وقت)<input id="nextTeacherName" placeholder="نئے استاد کا نام"></label>
         <button id="saveTeacherDemo" class="secondary" type="button">نمونہ معلومات محفوظ کریں</button>
-        <p class="muted">اصل الگ مسجد لاگ اِن، استاد کی تبدیلی اور اسی مسجد کا پرانا ریکارڈ برقرار رکھنا سرور کی اجازتوں سے Firebase میں نافذ ہوگا۔ یہ خانے ابھی صرف نمونہ ہیں۔</p>
+        <p class="muted">یہ اضافی معلوماتی خانے مقامی نمونے کے لیے ہیں۔ اصل استاد لاگ اِن اور استاد کی محفوظ تبدیلی اوپر لاگ اِن حصے میں Firebase کے ذریعے چلتی ہے۔</p>
       </div>
       <div class="panel">
         <h3>اہم حفاظتی اصول</h3>
@@ -210,12 +263,12 @@
       <p id="qrSerial"></p>
       <p id="qrMosque"></p>
     </div>
-    <p class="muted small">یہ نمونہ QR ایک مقامی شناختی کوڈ بناتا ہے۔ حقیقی والدین لنک کے لیے محفوظ سرور سے تصدیق شدہ لنک درکار ہوگا۔</p>
+    <p class="muted small">آن لائن استاد کے اکاؤنٹ میں QR مسجد اور بچے کی شناخت رکھتا ہے؛ اس میں بچے کا نام یا فون نمبر شامل نہیں۔ آف لائن نمونہ QR صرف مقامی جانچ کے لیے ہے۔</p>
     <button id="printQr" class="primary full">QR کارڈ پرنٹ کریں</button>
   </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <!-- Firebase compat SDK: initialization only; Firestore rules remain closed until secure roles are deployed. -->
+  <!-- Firebase compat SDK; Firestore access depends on the separately reviewed and deployed security rules. -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
