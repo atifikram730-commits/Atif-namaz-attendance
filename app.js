@@ -1,4 +1,5 @@
-const KEY='atif_namaz_demo_v1';
+// Keep the new app workspace separate; legacy demo data remains untouched and is not loaded.
+const KEY='atif_namaz_v2';
 const prayers=['فجر','ظہر','عصر','مغرب','عشاء'];
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
