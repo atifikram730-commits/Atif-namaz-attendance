@@ -41,7 +41,29 @@ jobs:
           java-version: "21"
       - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "22"
       - run: node --check app.js
+      - name: Validate PWA manifest and offline shell assets
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+          for (const icon of manifest.icons ?? []) {
+            if (!fs.existsSync(icon.src.replace(/^\.\//, ''))) {
+              throw new Error(`Missing PWA icon: ${icon.src}`);
+            }
+          }
+          const worker = fs.readFileSync('service-worker.js', 'utf8');
+          const match = worker.match(/const ASSETS=\[(.*?)\];/s);
+          if (!match) throw new Error('Service worker ASSETS list not found');
+          const assets = [...match[1].matchAll(/'([^']+)'/g)].map((item) => item[1]);
+          for (const asset of assets) {
+            if (asset === './') continue;
+            if (!fs.existsSync(asset.replace(/^\.\//, ''))) {
+              throw new Error(`Missing offline shell asset: ${asset}`);
+            }
+          }
+          console.log('PWA manifest, icons, and offline shell assets are valid.');
+          NODE
       - run: npm install
       - run: npm run test:rules
