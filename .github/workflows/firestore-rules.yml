@@ -8,8 +8,13 @@ on:
   pull_request:
     paths:
       - "app.js"
+      - "firebase-init.js"
       - "index.html"
+      - "manifest.webmanifest"
       - "service-worker.js"
+      - "style.css"
+      - "icon-192.png"
+      - "icon-512.png"
       - "firestore.rules"
       - "test/**"
       - "firebase.json"
@@ -21,8 +26,13 @@ on:
       - firebase-secure-foundation
     paths:
       - "app.js"
+      - "firebase-init.js"
       - "index.html"
+      - "manifest.webmanifest"
       - "service-worker.js"
+      - "style.css"
+      - "icon-192.png"
+      - "icon-512.png"
       - "firestore.rules"
       - "test/**"
       - "firebase.json"
@@ -43,6 +53,8 @@ jobs:
         with:
           node-version: "22"
       - run: node --check app.js
+      - run: node --check firebase-init.js
+      - run: node --check service-worker.js
       - name: Validate PWA manifest and offline shell assets
         run: |
           node --input-type=module <<'NODE'
