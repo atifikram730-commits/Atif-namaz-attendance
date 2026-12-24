@@ -1,5 +1,5 @@
-const CACHE='atif-namaz-shell-v4-firebase-safe';
-const ASSETS=['./','./index.html','./style.css','./app.js','./firebase-init.js','./manifest.webmanifest'];
+const CACHE='atif-namaz-shell-v5-firebase-safe';
+const ASSETS=['./','./index.html','./style.css','./app.js','./firebase-init.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)));
