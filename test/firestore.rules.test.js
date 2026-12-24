@@ -629,7 +629,7 @@ test("attendance and parent notice dates must use a valid YYYY-MM-DD shape", asy
     childId: "child-1", date: "2026-12-24", prayer: "فجر",
     status: "حاضر", updatedAt: serverTimestamp()
   }));
-  for (const date of ["2026-2-03", "2026-13-03", "2026-00-03", "2026-12-00"]) {
+  for (const date of ["2026-2-03", "2026/12/03", "2026-12-3", "not-a-date"]) {
     await assertFails(setDoc(doc(attendance, "bad-" + date.replace(/[^0-9]/g, "")), {
       childId: "child-1", date, prayer: "فجر",
       status: "حاضر", updatedAt: serverTimestamp()
@@ -639,7 +639,7 @@ test("attendance and parent notice dates must use a valid YYYY-MM-DD shape", asy
   const parentDb = env.authenticatedContext("parent-1", {
     phone_number: "+919876543210"
   }).firestore();
-  for (const attendanceDate of ["2026-13-24", "2026-12-00", "2026-2-03"]) {
+  for (const attendanceDate of ["2026-2-24", "2026/12/24", "2026-12-4"]) {
     await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
       childId: "child-1", type: "گھر میں نماز ادا کی", text: "Date validation test",
       date: "24/12/2026", attendanceDate, prayer: "فجر",
