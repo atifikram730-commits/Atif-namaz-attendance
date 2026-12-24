@@ -18,7 +18,8 @@ import {
   deleteDoc,
   addDoc,
   serverTimestamp,
-  writeBatch
+  writeBatch,
+  runTransaction
 } from "firebase/firestore";
 
 const projectId = "atif-namaz-hajri-rules-test";
@@ -398,7 +399,17 @@ test("teacher can archive and restore a child without deleting attendance histor
 
   await assertFails(deleteDoc(childRef));
   await assertSucceeds(getDoc(childRef));
-  await assertSucceeds(updateDoc(childRef, { archived: true }));
+  const capacityRef = doc(teacherDb, "mosques", "mosque-1", "meta", "activeChildren");
+  await assertSucceeds(runTransaction(teacherDb, async (tx) => {
+    const capacity = await tx.get(capacityRef);
+    tx.update(childRef, { archived: true });
+    tx.update(capacityRef, {
+      activeCount: capacity.data().activeCount - 1,
+      lastChildId: "child-1",
+      lastOperation: "archive",
+      updatedAt: serverTimestamp()
+    });
+  }));
   const archivedChild = await getDoc(childRef);
   assert.equal(archivedChild.data().archived, true);
   await assertSucceeds(getDoc(attendanceRef));
@@ -410,7 +421,16 @@ test("teacher can archive and restore a child without deleting attendance histor
   assert.equal(parentChild.data().archived, true);
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
 
-  await assertSucceeds(updateDoc(childRef, { archived: false }));
+  await assertSucceeds(runTransaction(teacherDb, async (tx) => {
+    const capacity = await tx.get(capacityRef);
+    tx.update(childRef, { archived: false });
+    tx.update(capacityRef, {
+      activeCount: capacity.data().activeCount + 1,
+      lastChildId: "child-1",
+      lastOperation: "restore",
+      updatedAt: serverTimestamp()
+    });
+  }));
   const restoredChild = await getDoc(childRef);
   assert.equal(restoredChild.data().archived, false);
   await assertSucceeds(getDoc(attendanceRef));
