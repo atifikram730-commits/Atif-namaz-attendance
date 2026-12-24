@@ -40,6 +40,21 @@ after(async () => {
   await env.cleanup();
 });
 
+async function addChildWithCapacity(db, mosqueId, childId, data) {
+  const capacityRef = doc(db, "mosques", mosqueId, "meta", "activeChildren");
+  const capacity = await getDoc(capacityRef);
+  const count = capacity.data().activeCount;
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", mosqueId, "children", childId), data);
+  batch.update(capacityRef, {
+    activeCount: count + 1,
+    lastChildId: childId,
+    lastOperation: "add",
+    updatedAt: serverTimestamp()
+  });
+  return batch.commit();
+}
+
 async function seedMosqueAndChild() {
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
@@ -50,6 +65,9 @@ async function seedMosqueAndChild() {
       pendingTeacherPhone: null,
       pendingTeacherName: null,
       teacherName: "Old Teacher"
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "meta", "activeChildren"), {
+      activeCount: 2, lastChildId: "", lastOperation: "init", updatedAt: new Date()
     });
     await setDoc(doc(db, "teacherProfiles", "teacher-old"), {
       mosqueId: "mosque-1",
@@ -101,6 +119,9 @@ test("first signed-in teacher can create a mosque and its child records", async 
     activeTeacherUid: "teacher-first",
     pendingTeacherPhone: null
   });
+  batch.set(doc(db, "mosques", "new-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
   batch.set(doc(db, "teacherProfiles", "teacher-first"), {
     mosqueId: "new-mosque",
     phoneNumber: "+919876543210",
@@ -108,13 +129,11 @@ test("first signed-in teacher can create a mosque and its child records", async 
   });
   await assertSucceeds(batch.commit());
   await assertSucceeds(getDoc(doc(db, "teacherProfiles", "teacher-first")));
-  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-1"), {
-    name: "Child One",
-    guardianPhones: ["+919876543210"]
+  await assertSucceeds(addChildWithCapacity(db, "new-mosque", "child-1", {
+    name: "Child One", guardianPhones: ["+919876543210"]
   }));
-  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-2"), {
-    name: "Child Two",
-    guardianPhones: ["+919876543210", "+919876543211"]
+  await assertSucceeds(addChildWithCapacity(db, "new-mosque", "child-2", {
+    name: "Child Two", guardianPhones: ["+919876543210", "+919876543211"]
   }));
   await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-3"), {
     name: "Child Three",
@@ -413,12 +432,15 @@ test("active teacher can create and read mosque child and attendance records", a
   batch.set(doc(db, "mosques", "cloud-mosque"), {
     name: "Cloud Mosque", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud", pendingTeacherPhone: null
   });
+  batch.set(doc(db, "mosques", "cloud-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
   batch.set(doc(db, "teacherProfiles", "teacher-cloud"), {
     mosqueId: "cloud-mosque", phoneNumber: "+919876543210", createdAt: serverTimestamp()
   });
   await assertSucceeds(batch.commit());
   const childRef = doc(db, "mosques", "cloud-mosque", "children", "child-cloud");
-  await assertSucceeds(setDoc(childRef, { name: "Cloud Child", father: "Parent", contactPhone: "+919876543211", serial: "0001", created: "2026-12-23", guardianPhones: [] }));
+  await assertSucceeds(addChildWithCapacity(db, "cloud-mosque", "child-cloud", { name: "Cloud Child", father: "Parent", contactPhone: "+919876543211", serial: "0001", created: "2026-12-23", guardianPhones: [] }));
   const attendanceRef = doc(db, "mosques", "cloud-mosque", "attendance", "record-cloud");
   await assertSucceeds(setDoc(attendanceRef, { childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp() }));
   const readBack = await getDoc(attendanceRef);
@@ -600,6 +622,9 @@ test("a parent cannot read child or attendance records from another mosque", asy
       pendingTeacherPhone: null,
       pendingTeacherName: null,
       teacherName: "Other Teacher"
+    });
+    await setDoc(doc(db, "mosques", "mosque-2", "meta", "activeChildren"), {
+      activeCount: 1, lastChildId: "", lastOperation: "init", updatedAt: new Date()
     });
     await setDoc(doc(db, "mosques", "mosque-2", "children", "child-other"), {
       name: "Other Mosque Child",
