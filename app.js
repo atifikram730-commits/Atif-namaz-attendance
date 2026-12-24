@@ -318,6 +318,24 @@ $('resumeTeacherSession').onclick=()=>{
   activeMosqueId=null;
   resolveTeacherMosque(user);
 };
+
+$('signOutAccount').onclick=async()=>{
+  const auth=window.atifFirebase?.auth;
+  if(!auth?.currentUser){teacherAuthStatus('اس وقت کوئی اکاؤنٹ لاگ اِن نہیں۔');return}
+  const button=$('signOutAccount');button.disabled=true;
+  stopMosqueRecordSync();stopCamera();stopParentQrCamera();
+  activeMosqueId=null;parentSessionActive=false;parentLinkedChildren=[];
+  renderParentChildren();$('parentQrPanel').hidden=true;
+  try{
+    await auth.signOut();
+    teacherAuthStatus('اکاؤنٹ سے محفوظ طریقے سے لاگ آؤٹ ہو گیا۔');
+    parentStatus('لاگ آؤٹ ہو گیا۔ دوبارہ استعمال کے لیے OTP تصدیق کریں۔');
+  }catch(error){
+    console.error('Account sign out:',error);
+    teacherAuthStatus('لاگ آؤٹ مکمل نہیں ہو سکا۔ انٹرنیٹ چیک کرکے دوبارہ کوشش کریں۔');
+  }finally{button.disabled=false}
+};
+
 if(window.atifFirebase?.auth){
   window.atifFirebase.auth.onAuthStateChanged(user=>{
     authSessionGeneration++;
@@ -327,7 +345,7 @@ if(window.atifFirebase?.auth){
     $('resumeTeacherSession').hidden=true;
     parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
     if(user?.phoneNumber){
-      $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;
+      $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;$('signOutAccount').hidden=false;
       teacherAuthStatus('موبائل لاگ اِن موجود ہے۔ استاد یا والدین کا کردار الگ سے منتخب کریں۔');
       parentStatus('موبائل لاگ اِن موجود ہے۔ والدین کا محدود اکاؤنٹ فعال کرنے کے لیے بٹن دبائیں۔');
     }else{
