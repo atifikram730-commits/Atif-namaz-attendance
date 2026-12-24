@@ -482,7 +482,7 @@ $('sendParentMessage').onclick=async()=>{
   const selected=$('parentMessageChild').value,parts=selected.split('|');
   const item=parentLinkedChildren.find(x=>x.mosqueId===parts[0]&&x.childId===parts[1]);
   const text=$('parentMessageText').value.trim(),type=$('parentMessageType').value;
-  if((type.includes('گھر میں نماز')||type.includes('دوسری مسجد میں نماز'))&&!/^\d{4}-\d{2}-\d{2}$/.test($('parentMessageDate').value)){$('parentMessageStatus').textContent='نماز کی درست تاریخ منتخب کریں۔';return}
+  if((type.includes('گھر میں نماز')||type.includes('دوسری مسجد میں نماز'))&&!isValidAttendanceDate($('parentMessageDate').value)){$('parentMessageStatus').textContent='نماز کی درست تاریخ منتخب کریں۔';return}
   if(!item){$('parentMessageStatus').textContent='بچہ منتخب کریں اور پہلے اس کا QR منسلک کریں۔';return}
   if(!text){$('parentMessageStatus').textContent='مختصر اطلاع لکھیں۔';return}
   if(text.length>500){$('parentMessageStatus').textContent='پیغام 500 حروف سے کم رکھیں۔';return}
