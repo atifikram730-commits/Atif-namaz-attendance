@@ -616,3 +616,34 @@ test("a parent cannot read child or attendance records from another mosque", asy
     where("childId", "==", "child-other")
   )));
 });
+
+
+test("attendance and parent notice dates must use a valid YYYY-MM-DD shape", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  const attendance = collection(teacherDb, "mosques", "mosque-1", "attendance");
+
+  await assertSucceeds(setDoc(doc(attendance, "valid-date-shape"), {
+    childId: "child-1", date: "2026-12-24", prayer: "فجر",
+    status: "حاضر", updatedAt: serverTimestamp()
+  }));
+  for (const date of ["2026-2-03", "2026-13-03", "2026-00-03", "2026-12-00", "2026-12-32"]) {
+    await assertFails(setDoc(doc(attendance, "bad-" + date.replace(/[^0-9]/g, "")), {
+      childId: "child-1", date, prayer: "فجر",
+      status: "حاضر", updatedAt: serverTimestamp()
+    }));
+  }
+
+  const parentDb = env.authenticatedContext("parent-1", {
+    phone_number: "+919876543210"
+  }).firestore();
+  for (const attendanceDate of ["2026-13-24", "2026-12-00", "2026-2-03"]) {
+    await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+      childId: "child-1", type: "گھر میں نماز ادا کی", text: "Date validation test",
+      date: "24/12/2026", attendanceDate, prayer: "فجر",
+      phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
+    }));
+  }
+});
