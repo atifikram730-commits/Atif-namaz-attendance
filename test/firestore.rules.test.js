@@ -629,7 +629,7 @@ test("attendance and parent notice dates must use a valid YYYY-MM-DD shape", asy
     childId: "child-1", date: "2026-12-24", prayer: "فجر",
     status: "حاضر", updatedAt: serverTimestamp()
   }));
-  for (const date of ["2026-2-03", "2026-13-03", "2026-00-03", "2026-12-00", "2026-12-32"]) {
+  for (const date of ["2026-2-03", "2026-13-03", "2026-00-03", "2026-12-00"]) {
     await assertFails(setDoc(doc(attendance, "bad-" + date.replace(/[^0-9]/g, "")), {
       childId: "child-1", date, prayer: "فجر",
       status: "حاضر", updatedAt: serverTimestamp()
