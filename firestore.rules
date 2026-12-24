@@ -20,6 +20,14 @@ service cloud.firestore {
       return /databases/$(database)/documents/teacherProfiles/$(uid);
     }
 
+    function childCapacityPath(mosqueId) {
+      return /databases/$(database)/documents/mosques/$(mosqueId)/meta/activeChildren;
+    }
+
+    function childPath(mosqueId, childId) {
+      return /databases/$(database)/documents/mosques/$(mosqueId)/children/$(childId);
+    }
+
     function mosqueData(mosqueId) {
       return get(mosquePath(mosqueId)).data;
     }
@@ -179,11 +187,93 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      match /meta/{metaId} {
+        // Capacity starts at zero with the mosque. Every later count change must
+        // be paired atomically with exactly the corresponding child operation.
+        allow read: if metaId == 'activeChildren' && isActiveTeacher(mosqueId);
+        allow create: if metaId == 'activeChildren'
+          && hasVerifiedPhone()
+          && !exists(mosquePath(mosqueId))
+          && getAfter(mosquePath(mosqueId)).data.activeTeacherUid == request.auth.uid
+          && request.resource.data.keys().hasOnly([
+            'activeCount', 'lastChildId', 'lastOperation', 'updatedAt'
+          ])
+          && request.resource.data.activeCount == 0
+          && request.resource.data.lastChildId == ''
+          && request.resource.data.lastOperation == 'init'
+          && request.resource.data.updatedAt == request.time;
+        allow update: if metaId == 'activeChildren'
+          && isActiveTeacher(mosqueId)
+          && request.resource.data.keys().hasOnly([
+            'activeCount', 'lastChildId', 'lastOperation', 'updatedAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'activeCount', 'lastChildId', 'lastOperation', 'updatedAt'
+          ])
+          && request.resource.data.activeCount is int
+          && request.resource.data.activeCount >= 0
+          && request.resource.data.activeCount <= 50
+          && request.resource.data.lastChildId is string
+          && request.resource.data.updatedAt == request.time
+          && (
+            (request.resource.data.lastOperation == 'add'
+              && request.resource.data.activeCount == resource.data.activeCount + 1
+              && request.resource.data.activeCount <= 50
+              && !exists(childPath(mosqueId, request.resource.data.lastChildId))
+              && existsAfter(childPath(mosqueId, request.resource.data.lastChildId))
+              && getAfter(childPath(mosqueId, request.resource.data.lastChildId)).data.get('archived', false) != true)
+            ||
+            (request.resource.data.lastOperation == 'archive'
+              && request.resource.data.activeCount == resource.data.activeCount - 1
+              && exists(childPath(mosqueId, request.resource.data.lastChildId))
+              && existsAfter(childPath(mosqueId, request.resource.data.lastChildId))
+              && get(childPath(mosqueId, request.resource.data.lastChildId)).data.get('archived', false) != true
+              && getAfter(childPath(mosqueId, request.resource.data.lastChildId)).data.get('archived', false) == true)
+            ||
+            (request.resource.data.lastOperation == 'restore'
+              && request.resource.data.activeCount == resource.data.activeCount + 1
+              && request.resource.data.activeCount <= 50
+              && exists(childPath(mosqueId, request.resource.data.lastChildId))
+              && existsAfter(childPath(mosqueId, request.resource.data.lastChildId))
+              && get(childPath(mosqueId, request.resource.data.lastChildId)).data.get('archived', false) == true
+              && getAfter(childPath(mosqueId, request.resource.data.lastChildId)).data.get('archived', false) != true)
+          );
+        allow delete: if false;
+      }
+
       match /children/{childId} {
         allow read: if isActiveTeacher(mosqueId)
           || isLinkedParent(mosqueId, childId);
-        allow create, update: if isActiveTeacher(mosqueId)
-          && hasValidGuardianPhones(request.resource.data);
+        allow create: if isActiveTeacher(mosqueId)
+          && hasValidGuardianPhones(request.resource.data)
+          && exists(childCapacityPath(mosqueId))
+          && getAfter(childCapacityPath(mosqueId)).data.lastChildId == childId
+          && getAfter(childCapacityPath(mosqueId)).data.lastOperation == 'add'
+          && getAfter(childCapacityPath(mosqueId)).data.activeCount
+            == get(childCapacityPath(mosqueId)).data.activeCount + 1
+          && getAfter(childCapacityPath(mosqueId)).data.activeCount <= 50
+          && request.resource.data.get('archived', false) != true;
+        allow update: if isActiveTeacher(mosqueId)
+          && hasValidGuardianPhones(request.resource.data)
+          && (
+            (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['archived'])
+              && request.resource.data.get('archived', false) == resource.data.get('archived', false))
+            ||
+            (request.resource.data.get('archived', false) == true
+              && resource.data.get('archived', false) != true
+              && getAfter(childCapacityPath(mosqueId)).data.lastChildId == childId
+              && getAfter(childCapacityPath(mosqueId)).data.lastOperation == 'archive'
+              && getAfter(childCapacityPath(mosqueId)).data.activeCount
+                == get(childCapacityPath(mosqueId)).data.activeCount - 1)
+            ||
+            (request.resource.data.get('archived', false) == false
+              && resource.data.get('archived', false) == true
+              && getAfter(childCapacityPath(mosqueId)).data.lastChildId == childId
+              && getAfter(childCapacityPath(mosqueId)).data.lastOperation == 'restore'
+              && getAfter(childCapacityPath(mosqueId)).data.activeCount
+                == get(childCapacityPath(mosqueId)).data.activeCount + 1
+              && getAfter(childCapacityPath(mosqueId)).data.activeCount <= 50)
+          );
         // Student records are retained; teachers use archived=true instead of deleting.
         allow delete: if false;
       }

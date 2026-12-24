@@ -18,7 +18,8 @@ import {
   deleteDoc,
   addDoc,
   serverTimestamp,
-  writeBatch
+  writeBatch,
+  runTransaction
 } from "firebase/firestore";
 
 const projectId = "atif-namaz-hajri-rules-test";
@@ -40,6 +41,21 @@ after(async () => {
   await env.cleanup();
 });
 
+async function addChildWithCapacity(db, mosqueId, childId, data) {
+  const capacityRef = doc(db, "mosques", mosqueId, "meta", "activeChildren");
+  const capacity = await getDoc(capacityRef);
+  const count = capacity.data().activeCount;
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", mosqueId, "children", childId), data);
+  batch.update(capacityRef, {
+    activeCount: count + 1,
+    lastChildId: childId,
+    lastOperation: "add",
+    updatedAt: serverTimestamp()
+  });
+  return batch.commit();
+}
+
 async function seedMosqueAndChild() {
   await env.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
@@ -50,6 +66,9 @@ async function seedMosqueAndChild() {
       pendingTeacherPhone: null,
       pendingTeacherName: null,
       teacherName: "Old Teacher"
+    });
+    await setDoc(doc(db, "mosques", "mosque-1", "meta", "activeChildren"), {
+      activeCount: 2, lastChildId: "", lastOperation: "init", updatedAt: new Date()
     });
     await setDoc(doc(db, "teacherProfiles", "teacher-old"), {
       mosqueId: "mosque-1",
@@ -101,6 +120,9 @@ test("first signed-in teacher can create a mosque and its child records", async 
     activeTeacherUid: "teacher-first",
     pendingTeacherPhone: null
   });
+  batch.set(doc(db, "mosques", "new-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
   batch.set(doc(db, "teacherProfiles", "teacher-first"), {
     mosqueId: "new-mosque",
     phoneNumber: "+919876543210",
@@ -108,30 +130,42 @@ test("first signed-in teacher can create a mosque and its child records", async 
   });
   await assertSucceeds(batch.commit());
   await assertSucceeds(getDoc(doc(db, "teacherProfiles", "teacher-first")));
-  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-1"), {
-    name: "Child One",
-    guardianPhones: ["+919876543210"]
+  await assertSucceeds(addChildWithCapacity(db, "new-mosque", "child-1", {
+    name: "Child One", guardianPhones: ["+919876543210"]
   }));
-  await assertSucceeds(setDoc(doc(db, "mosques", "new-mosque", "children", "child-2"), {
-    name: "Child Two",
-    guardianPhones: ["+919876543210", "+919876543211"]
+  await assertSucceeds(addChildWithCapacity(db, "new-mosque", "child-2", {
+    name: "Child Two", guardianPhones: ["+919876543210", "+919876543211"]
   }));
-  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-3"), {
+  await assertFails(addChildWithCapacity(db, "new-mosque", "child-3", {
     name: "Child Three",
     guardianPhones: ["+919876543210", "+919876543211", "+919876543212"]
   }));
-  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-4"), {
-    name: "Child Four",
-    guardianPhones: ["not-a-phone"]
+  await assertFails(addChildWithCapacity(db, "new-mosque", "child-4", {
+    name: "Child Four", guardianPhones: ["not-a-phone"]
   }));
-  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-5"), {
-    name: "Child Five",
-    guardianPhones: ["+919876543210"],
-    isAdmin: true
+  await assertFails(addChildWithCapacity(db, "new-mosque", "child-5", {
+    name: "Child Five", guardianPhones: ["+919876543210"], isAdmin: true
   }));
-  await assertFails(setDoc(doc(db, "mosques", "new-mosque", "children", "child-6"), {
-    name: "Child Six",
-    guardianPhones: ["+919876543210", "+919876543210"]
+  await assertFails(addChildWithCapacity(db, "new-mosque", "child-6", {
+    name: "Child Six", guardianPhones: ["+919876543210", "+919876543210"]
+  }));
+});
+
+
+test("Firestore enforces the 50 active-child limit and rejects counter-only changes", async () => {
+  await seedMosqueAndChild();
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "mosques", "mosque-1", "meta", "activeChildren"), {
+      activeCount: 50, lastChildId: "", lastOperation: "init", updatedAt: new Date()
+    });
+  });
+  const db = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
+  await assertFails(addChildWithCapacity(db, "mosque-1", "child-over-limit", {
+    name: "Over Limit", guardianPhones: []
+  }));
+  const capacityRef = doc(db, "mosques", "mosque-1", "meta", "activeChildren");
+  await assertFails(updateDoc(capacityRef, {
+    activeCount: 49, lastChildId: "child-1", lastOperation: "archive", updatedAt: serverTimestamp()
   }));
 });
 
@@ -365,7 +399,17 @@ test("teacher can archive and restore a child without deleting attendance histor
 
   await assertFails(deleteDoc(childRef));
   await assertSucceeds(getDoc(childRef));
-  await assertSucceeds(updateDoc(childRef, { archived: true }));
+  const capacityRef = doc(teacherDb, "mosques", "mosque-1", "meta", "activeChildren");
+  await assertSucceeds(runTransaction(teacherDb, async (tx) => {
+    const capacity = await tx.get(capacityRef);
+    tx.update(childRef, { archived: true });
+    tx.update(capacityRef, {
+      activeCount: capacity.data().activeCount - 1,
+      lastChildId: "child-1",
+      lastOperation: "archive",
+      updatedAt: serverTimestamp()
+    });
+  }));
   const archivedChild = await getDoc(childRef);
   assert.equal(archivedChild.data().archived, true);
   await assertSucceeds(getDoc(attendanceRef));
@@ -377,7 +421,16 @@ test("teacher can archive and restore a child without deleting attendance histor
   assert.equal(parentChild.data().archived, true);
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
 
-  await assertSucceeds(updateDoc(childRef, { archived: false }));
+  await assertSucceeds(runTransaction(teacherDb, async (tx) => {
+    const capacity = await tx.get(capacityRef);
+    tx.update(childRef, { archived: false });
+    tx.update(capacityRef, {
+      activeCount: capacity.data().activeCount + 1,
+      lastChildId: "child-1",
+      lastOperation: "restore",
+      updatedAt: serverTimestamp()
+    });
+  }));
   const restoredChild = await getDoc(childRef);
   assert.equal(restoredChild.data().archived, false);
   await assertSucceeds(getDoc(attendanceRef));
@@ -413,12 +466,15 @@ test("active teacher can create and read mosque child and attendance records", a
   batch.set(doc(db, "mosques", "cloud-mosque"), {
     name: "Cloud Mosque", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud", pendingTeacherPhone: null
   });
+  batch.set(doc(db, "mosques", "cloud-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
   batch.set(doc(db, "teacherProfiles", "teacher-cloud"), {
     mosqueId: "cloud-mosque", phoneNumber: "+919876543210", createdAt: serverTimestamp()
   });
   await assertSucceeds(batch.commit());
   const childRef = doc(db, "mosques", "cloud-mosque", "children", "child-cloud");
-  await assertSucceeds(setDoc(childRef, { name: "Cloud Child", father: "Parent", contactPhone: "+919876543211", serial: "0001", created: "2026-12-23", guardianPhones: [] }));
+  await assertSucceeds(addChildWithCapacity(db, "cloud-mosque", "child-cloud", { name: "Cloud Child", father: "Parent", contactPhone: "+919876543211", serial: "0001", created: "2026-12-23", guardianPhones: [] }));
   const attendanceRef = doc(db, "mosques", "cloud-mosque", "attendance", "record-cloud");
   await assertSucceeds(setDoc(attendanceRef, { childId: "child-cloud", date: "2026-12-23", prayer: "فجر", status: "حاضر", updatedAt: serverTimestamp() }));
   const readBack = await getDoc(attendanceRef);
@@ -460,7 +516,7 @@ test("teacher cannot save invalid guardian phone lists", async () => {
     guardianPhones: ["12345"]
   }));
 
-  await assertSucceeds(setDoc(doc(children, "two-valid-guardians"), {
+  await assertSucceeds(addChildWithCapacity(teacherDb, "mosque-1", "two-valid-guardians", {
     name: "Two Valid Guardians",
     guardianPhones: ["+919876543210", "+919876543211"]
   }));
@@ -600,6 +656,9 @@ test("a parent cannot read child or attendance records from another mosque", asy
       pendingTeacherPhone: null,
       pendingTeacherName: null,
       teacherName: "Other Teacher"
+    });
+    await setDoc(doc(db, "mosques", "mosque-2", "meta", "activeChildren"), {
+      activeCount: 1, lastChildId: "", lastOperation: "init", updatedAt: new Date()
     });
     await setDoc(doc(db, "mosques", "mosque-2", "children", "child-other"), {
       name: "Other Mosque Child",
