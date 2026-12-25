@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: firebase-firestore-rules-production
@@ -12,24 +13,35 @@ concurrency:
 
 jobs:
   deploy:
+    # Production rules may only be deployed from the protected main branch.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: firebase-production
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
 
-      - name: Install Firebase CLI
-        run: npm install --global firebase-tools@13.29.2
+      - name: Verify Workload Identity configuration
+        env:
+          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          WIF_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$WIF_PROVIDER" || { echo "Missing environment variable GCP_WORKLOAD_IDENTITY_PROVIDER"; exit 1; }
+          test -n "$WIF_SERVICE_ACCOUNT" || { echo "Missing environment variable GCP_SERVICE_ACCOUNT"; exit 1; }
 
-      - name: Authenticate to Google Cloud
+      - name: Authenticate to Google Cloud with Workload Identity Federation
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools@13.29.2
 
       - name: Deploy Firestore security rules
         run: firebase deploy --only firestore:rules --project atif-namaz-hajri --non-interactive
