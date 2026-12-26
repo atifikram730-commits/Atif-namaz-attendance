@@ -42,7 +42,6 @@ function showTransferMosqueId(){
   const field=$('transferMosqueId');
   if(field) field.value=activeMosqueId||'';
 }
-showTransferMosqueId();
 $('copyTransferMosqueId').onclick=()=>{
   if(!activeMosqueId){$('teacherTransferStatus').textContent='پہلے فعال استاد کے اکاؤنٹ سے لاگ اِن کریں۔';return}
   if(navigator.clipboard?.writeText){navigator.clipboard.writeText(activeMosqueId).then(()=>$('teacherTransferStatus').textContent='مسجد کا شناختی کوڈ کاپی ہو گیا۔').catch(()=>$('teacherTransferStatus').textContent='کوڈ کاپی نہیں ہوا؛ اسے خانے سے خود نقل کریں۔')}
@@ -133,6 +132,7 @@ let teacherConfirmation=null;
 let teacherRecaptcha=null;
 function teacherAuthStatus(message){$('teacherAuthStatus').textContent=message}
 let activeMosqueId=null;
+showTransferMosqueId();
 let authSessionGeneration=0;
 let cloudReady=false;
 let cloudUnsubscribers=[];
