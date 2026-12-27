@@ -289,7 +289,7 @@ $('mosqueLoginDemo').onclick=async()=>{
       'auth/quota-exceeded':'آج کی SMS حد پوری ہو گئی ہے۔',
       'auth/unauthorized-domain':'یہ ویب سائٹ Firebase کے Authorized domains میں شامل نہیں۔'
     };
-    teacherAuthStatus(messages[error.code]||'OTP نہیں بھیجا جا سکا۔ Firebase Auth کی ترتیب اور انٹرنیٹ چیک کریں۔');
+    teacherAuthStatus((messages[error.code]||'OTP نہیں بھیجا جا سکا۔')+' (Firebase: '+(error.code||error.message||'unknown')+')');
     if(teacherRecaptcha){try{teacherRecaptcha.clear()}catch{}teacherRecaptcha=null}
   }finally{$('mosqueLoginDemo').disabled=false}
 };
@@ -402,7 +402,7 @@ $('parentLoginDemo').onclick=async()=>{
   }catch(error){
     console.error('Parent phone OTP:',error);
     const messages={'auth/invalid-phone-number':'موبائل نمبر درست نہیں۔','auth/too-many-requests':'بہت زیادہ کوششیں ہوئیں؛ کچھ دیر بعد دوبارہ کوشش کریں۔','auth/quota-exceeded':'آج کی SMS حد پوری ہو گئی ہے۔','auth/unauthorized-domain':'یہ ویب سائٹ Firebase میں مجاز نہیں۔'};
-    parentStatus(messages[error.code]||'OTP نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔')
+    parentStatus((messages[error.code]||'OTP نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں۔')+' (Firebase: '+(error.code||error.message||'unknown')+')')
   }finally{$('parentLoginDemo').disabled=false}
 };
 $('verifyParentOtp').onclick=async()=>{
