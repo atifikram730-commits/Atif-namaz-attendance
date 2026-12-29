@@ -6,10 +6,11 @@ This document does not change production Firebase configuration, Firestore rules
 ## Settled product requirements
 
 - Teachers sign in with Google; Google UID is the authorization identity.
-- Parents do not need Gmail and do not use SMS OTP.
+- Teachers use Google Sign-In; parents use their own verified phone OTP. Parent OTP is separate from teacher login.
 - Each child keeps the existing Attendance QR unchanged.
-- Each child receives a separate Parent Access QR/link.
-- A parent can access only the child (or explicitly linked siblings) authorized by the access grant.
+- Each child has a separate Parent Access QR token in the existing `ATIF-CHILD:<mosqueId>:<childId>` format.
+- The parent must first verify the phone number that the teacher recorded for that child; the QR alone never grants access.
+- A parent can link multiple siblings only by scanning each child's separate QR, and only where the same verified phone is listed as a guardian.
 - Parents can read permitted attendance and submit pending notices only. A teacher must approve a notice before it changes attendance.
 - Teacher transfer requires approval by the current teacher; after acceptance, the former teacher loses access.
 - Preserve mosque isolation, the 50-active-child limit, archival history, and 40-day notice expiry.
@@ -25,21 +26,19 @@ This document does not change production Firebase configuration, Firestore rules
 5. Transfer is a two-party process: current active teacher creates a pending invitation; the intended new teacher signs in and accepts; a transaction changes the active UID and profile mapping. The old UID must immediately fail all teacher rules.
 6. Do not silently attach an existing phone-based teacher record to a Google account. Existing-record migration needs an explicit, verified ownership process and backward-compatible tests before rollout.
 
-### Parent access without Gmail or SMS
+### Parent access with verified phone OTP and a per-child QR
 
-A QR URL containing only a child ID is not authentication. Do not allow unauthenticated Firestore reads, and do not put guardian phone numbers or personal data in the URL.
+The QR is a child locator, not a credential. Do not allow unauthenticated Firestore reads, and never put guardian phone numbers or child personal data in the QR.
 
-1. Generate a cryptographically random, high-entropy, one-time parent redemption secret for each child access grant.
-2. Store only a server-side SHA-256 digest of the secret, plus child/mosque scope, creation time, expiry, revocation state, and optional use limits. Never store or log the raw secret.
-3. Parent opens the QR/link and signs in anonymously with Firebase Auth (no Gmail or SMS).
-4. A callable HTTPS backend validates the one-time secret, expiry, revocation, Firebase Auth identity, and App Check where available. It atomically consumes/redeems the secret and mints a short-lived Firebase custom token with narrowly scoped parent claims (mosque ID, child ID, role, grant ID).
-5. The app signs in with that custom token. Firestore rules authorize only the child and attendance documents named in the verified claims. Parent writes are limited to pending notices with strict field validation; parents cannot edit attendance, mosque settings, student details, or teacher profiles.
-6. A separate grant/QR is created for each child. Sibling access requires a separate explicit grant for each sibling; no broad mosque query is permitted.
-7. Teachers can revoke and reissue a grant. Expired or revoked grants must fail at redemption. Short-lived claims limit exposure after revocation; sensitive operations should also check the live grant state.
+1. Teacher records up to two distinct guardian phone numbers on the child record.
+2. Parent opens the app, verifies their own phone by Firebase OTP, and activates the limited parent session.
+3. Parent scans or enters the child's existing `ATIF-CHILD:<mosqueId>:<childId>` QR token.
+4. Firestore rules check that the verified phone claim is present in that exact child's `guardianPhones` list before allowing the child or that child's attendance to be read.
+5. A sibling is linked separately by scanning that sibling's own QR. The same verified number must be listed on each child's record.
+6. Parent can submit only a pending notice for a linked child. The teacher alone can approve/reject it; approval is the only action that may create the corresponding attendance record.
+7. QR alone, an unverified phone, a different guardian number, a different child, or another mosque must not grant access.
 
-### Backend and billing constraint
-
-The parent redemption/custom-token flow requires a trusted server component (for example, Firebase Cloud Functions or an equivalent secured backend). Firestore Security Rules cannot safely hash a bearer secret or mint Firebase custom tokens. Do not replace this with a client-side token comparison or public Firestore document lookup. Backend deployment may require enabling billing; this must be confirmed before promising a fully live no-OTP parent flow.
+This flow uses the existing Firebase Phone Auth provider and Firestore Rules. Do not introduce a custom-token backend or paid Cloud Functions for this parent flow. If Firebase's free SMS quota is exhausted, the sign-in may be temporarily unavailable; do not bypass verification.
 
 ## Migration and data preservation
 
@@ -61,10 +60,12 @@ The parent redemption/custom-token flow requires a trusted server component (for
 - Existing records remain readable under the approved migration path.
 
 ### Parent
-- No-auth and anonymous-without-redemption cannot read any child or attendance.
-- Valid unexpired grant redeems once and grants only its child scope.
-- Expired, revoked, malformed, reused, or wrong-scope grants fail.
-- Parent cannot read mosque-wide collections, other children, teacher profiles, or another mosque.
+- No-auth or unverified parent cannot read any child or attendance.
+- Verified guardian phone can read only a child whose guardianPhones list contains that exact verified number.
+- A different number, unrelated child, or another mosque fails.
+- One verified guardian can link multiple siblings only through each child's separate QR.
+- QR alone never grants access; malformed or unknown QR fails.
+- Parent cannot read mosque-wide collections, teacher profiles, or unrelated child records.
 - Parent can create only a strictly validated pending notice.
 - Parent cannot approve/reject notices or write attendance.
 - Teacher approval/rejection remains enforced.
@@ -78,4 +79,4 @@ The parent redemption/custom-token flow requires a trusted server component (for
 
 ## Current implementation state
 
-This is a design checkpoint, not an implementation claim. The current `main` branch still contains phone-OTP authentication for teachers and parents. The separate parent redemption backend and Google teacher migration are not yet implemented or deployed.
+This is a design checkpoint, not an implementation claim. The safe branch still needs Google teacher login/rules integration and end-to-end browser verification. Parent phone OTP + per-child QR remains the intended no-new-billing design. Nothing is deployed to `main`.
