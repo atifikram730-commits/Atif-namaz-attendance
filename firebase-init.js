@@ -13,9 +13,15 @@
   try {
     if (!window.firebase) throw new Error('Firebase SDK لوڈ نہیں ہوا');
     const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
-    window.atifFirebase = { app, auth: firebase.auth(), firestore: firebase.firestore() };
+    const auth = firebase.auth();
+    const firestore = firebase.firestore();
+    // Google provider foundation. Sign-in is not enabled in the UI until
+    // teacher, guardian-link, transfer, and Firestore-rule migration is complete.
+    const googleProvider = new firebase.auth.GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+    window.atifFirebase = { app, auth, firestore, googleProvider };
     const el = document.getElementById('firebaseStatus');
-    if (el) el.textContent = 'Firebase ایپ شروع ہو گئی ہے۔ OTP اور آن لائن ریکارڈ کے لیے Firebase Auth کی ترتیب اور منظور شدہ Firestore Rules کی اشاعت ضروری ہے۔';
+    if (el) el.textContent = 'Firebase ایپ شروع ہو گئی ہے۔ Google لاگ اِن کی تیاری جاری ہے؛ حفاظتی قواعد کی حتمی جانچ اور منظوری کے بعد فعال ہوگا۔';
   } catch (err) {
     console.error('Firebase initialization:', err);
     const el = document.getElementById('firebaseStatus');
