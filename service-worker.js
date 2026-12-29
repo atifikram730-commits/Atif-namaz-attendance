@@ -1,4 +1,4 @@
-const CACHE='atif-namaz-shell-v5-firebase-safe';
+const CACHE='atif-namaz-shell-v6-otp-feedback';
 const ASSETS=['./','./index.html','./style.css','./app.js','./firebase-init.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{

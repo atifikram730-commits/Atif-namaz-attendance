@@ -2,6 +2,21 @@
 const KEY='atif_namaz_v2';
 const prayers=['فجر','ظہر','عصر','مغرب','عشاء'];
 const $=id=>document.getElementById(id);
+// OTP بٹن کا فوری جواب: اصل OTP کوڈ تک پہنچنے سے پہلے بھی دبانے کی اطلاع دکھائیں۔
+const otpFeedbackButton=$('mosqueLoginDemo');
+if(otpFeedbackButton){
+  otpFeedbackButton.addEventListener('click',()=>{
+    const status=$('teacherAuthStatus');
+    if(!status)return;
+    const started='بٹن دبایا گیا۔ OTP بھیجنے کا عمل شروع ہو رہا ہے…';
+    status.textContent=started;
+    setTimeout(()=>{
+      if(status.textContent===started){
+        status.textContent='بٹن دبانے کی اطلاع مل گئی، مگر OTP کوڈ نے جواب نہیں دیا۔ صفحہ/اسکرپٹ کی خرابی ہے؛ OTP نہیں بھیجا گیا۔';
+      }
+    },15000);
+  });
+}
 const today=()=>{const d=new Date();const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
 let db=load();
 $('parentMessageDate').value=today();
