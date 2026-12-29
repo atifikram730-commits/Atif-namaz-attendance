@@ -741,3 +741,43 @@ test("attendance and parent notice dates must use a valid YYYY-MM-DD shape", asy
     }));
   }
 });
+
+
+test("Google-only teacher UID can access only its assigned mosque", async () => {
+  await seedMosqueAndChild();
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "mosques", "google-mosque"), {
+      name: "Google Test Mosque",
+      ownerUid: "google-teacher-uid",
+      activeTeacherUid: "google-teacher-uid",
+      pendingTeacherUid: null,
+      pendingTeacherName: null,
+      teacherName: "Google Teacher"
+    });
+    await setDoc(doc(db, "mosques", "google-mosque", "meta", "activeChildren"), {
+      activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: new Date()
+    });
+    await setDoc(doc(db, "teacherProfiles", "google-teacher-uid"), {
+      mosqueId: "google-mosque",
+      createdAt: new Date()
+    });
+  });
+
+  const googleTeacherDb = env.authenticatedContext("google-teacher-uid", {
+    email: "teacher@example.com",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const unrelatedGoogleDb = env.authenticatedContext("unrelated-google-uid", {
+    email: "other@example.com",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+
+  await assertSucceeds(getDoc(doc(googleTeacherDb, "mosques", "google-mosque")));
+  await assertSucceeds(getDoc(doc(googleTeacherDb, "mosques", "google-mosque", "meta", "activeChildren")));
+  await assertFails(getDoc(doc(googleTeacherDb, "mosques", "mosque-1")));
+  await assertFails(getDoc(doc(unrelatedGoogleDb, "mosques", "google-mosque")));
+  await assertFails(getDoc(doc(unrelatedGoogleDb, "teacherProfiles", "google-teacher-uid")));
+});
