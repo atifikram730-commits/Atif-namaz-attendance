@@ -181,8 +181,11 @@ async function resolveTeacherMosque(user){
     const profileSnap=await firestore.collection('teacherProfiles').doc(user.uid).get();
     if(generation!==authSessionGeneration||window.atifFirebase?.auth?.currentUser?.uid!==user.uid)return;
     if(!profileSnap.exists){
-      $('createMosquePanel').hidden=false;
-      teacherAuthStatus('موبائل کی تصدیق مکمل ہے۔ اس اکاؤنٹ کے لیے ابھی مسجد رجسٹر نہیں؛ نئی مسجد کا نام درج کریں۔');
+      // Do not treat an unknown Google UID as a new teacher automatically.
+      // Legacy Phone Auth teachers must link providers or complete an approved migration
+      // before a new mosque can be created, otherwise their existing mosque may be duplicated.
+      $('createMosquePanel').hidden=true;
+      teacherAuthStatus('اس Google اکاؤنٹ کے ساتھ ابھی استاد کی مسجد منسلک نہیں۔ اگر آپ پہلے سے استاد ہیں تو نئی مسجد نہ بنائیں؛ پرانے موبائل لاگ اِن کو محفوظ طریقے سے Google سے منسلک کرنے کا مرحلہ ابھی درکار ہے۔ منتظم سے رابطہ کریں۔');
       return;
     }
     const profile=profileSnap.data();
