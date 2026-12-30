@@ -274,6 +274,78 @@ function normalizeIndianPhone(value){
   else if(/^91\d{10}$/.test(phone)) phone='+'+phone;
   return /^\+[1-9]\d{7,14}$/.test(phone)?phone:null;
 }
+let legacyTeacherConfirmation=null,legacyTeacherRecaptcha=null;
+const legacyTeacherLinkStatus=(message)=>$('legacyTeacherLinkStatus').textContent=message;
+$('legacyTeacherSendOtp').onclick=async()=>{
+  const phone=normalizeIndianPhone($('legacyTeacherPhone').value);
+  const auth=window.atifFirebase?.auth;
+  if(!phone){legacyTeacherLinkStatus('پرانے استاد کا درست موبائل نمبر درج کریں۔');return}
+  if(!auth){legacyTeacherLinkStatus('Firebase لاگ اِن دستیاب نہیں۔');return}
+  $('legacyTeacherSendOtp').disabled=true;
+  $('legacyTeacherLinkGoogle').hidden=true;
+  try{
+    if(legacyTeacherRecaptcha){try{legacyTeacherRecaptcha.clear()}catch{}legacyTeacherRecaptcha=null}
+    legacyTeacherRecaptcha=new firebase.auth.RecaptchaVerifier('legacy-teacher-recaptcha',{size:'normal'});
+    await legacyTeacherRecaptcha.render();
+    legacyTeacherConfirmation=await auth.signInWithPhoneNumber(phone,legacyTeacherRecaptcha);
+    $('legacyTeacherOtpWrap').hidden=false;$('legacyTeacherVerifyOtp').hidden=false;
+    legacyTeacherLinkStatus('OTP بھیج دیا گیا ہے۔ اسی پرانے استاد کے رجسٹرڈ نمبر کا کوڈ درج کریں۔');
+  }catch(error){
+    console.error('Legacy teacher OTP:',error);
+    legacyTeacherLinkStatus('OTP نہیں بھیجا جا سکا۔ Firebase: '+(error.code||error.message||'unknown'));
+    if(legacyTeacherRecaptcha){try{legacyTeacherRecaptcha.clear()}catch{}legacyTeacherRecaptcha=null}
+  }finally{$('legacyTeacherSendOtp').disabled=false}
+};
+$('legacyTeacherVerifyOtp').onclick=async()=>{
+  const code=$('legacyTeacherOtpCode').value.trim();
+  if(!legacyTeacherConfirmation){legacyTeacherLinkStatus('پہلے OTP حاصل کریں۔');return}
+  if(!/^\\d{6}$/.test(code)){legacyTeacherLinkStatus('6 ہندسوں کا OTP درج کریں۔');return}
+  $('legacyTeacherVerifyOtp').disabled=true;
+  try{
+    const result=await legacyTeacherConfirmation.confirm(code);
+    legacyTeacherConfirmation=null;
+    const user=result.user;
+    const phone=normalizeIndianPhone($('legacyTeacherPhone').value);
+    if(!user?.phoneNumber||user.phoneNumber!==phone){
+      legacyTeacherLinkStatus('تصدیق شدہ نمبر درج کردہ پرانے نمبر سے مختلف ہے۔ Google لنک نہیں کیا گیا۔');return
+    }
+    const profileSnap=await window.atifFirebase.firestore.collection('teacherProfiles').doc(user.uid).get();
+    if(!profileSnap.exists||profileSnap.data().phoneNumber!==user.phoneNumber){
+      legacyTeacherLinkStatus('اس نمبر سے پرانے استاد کی مسجد کا محفوظ پروفائل نہیں ملا۔ کوئی اکاؤنٹ تبدیل نہیں کیا گیا۔');return
+    }
+    $('legacyTeacherOtpWrap').hidden=true;$('legacyTeacherVerifyOtp').hidden=true;
+    $('legacyTeacherOtpCode').value='';
+    $('legacyTeacherLinkGoogle').hidden=false;
+    legacyTeacherLinkStatus('پرانا استاد اکاؤنٹ تصدیق ہوگیا۔ اب Google اسی UID کے ساتھ منسلک کیا جا سکتا ہے۔');
+  }catch(error){
+    console.error('Legacy teacher OTP verification:',error);
+    legacyTeacherLinkStatus((error.code==='auth/invalid-verification-code'?'OTP درست نہیں۔':'OTP کی تصدیق نہیں ہو سکی۔')+' ('+(error.code||'unknown')+')');
+  }finally{$('legacyTeacherVerifyOtp').disabled=false}
+};
+$('legacyTeacherLinkGoogle').onclick=async()=>{
+  const auth=window.atifFirebase?.auth;
+  const user=auth?.currentUser;
+  const hasPhone=!!user?.phoneNumber&&user.providerData?.some(provider=>provider.providerId==='phone');
+  if(!hasPhone){legacyTeacherLinkStatus('پہلے پرانے استاد کے موبائل OTP سے تصدیق کریں۔');return}
+  $('legacyTeacherLinkGoogle').disabled=true;
+  try{
+    const profileSnap=await window.atifFirebase.firestore.collection('teacherProfiles').doc(user.uid).get();
+    if(!profileSnap.exists||profileSnap.data().phoneNumber!==user.phoneNumber){
+      legacyTeacherLinkStatus('پرانے استاد کا پروفائل دوبارہ تصدیق نہیں ہوا۔ Google لنک روک دیا گیا۔');return
+    }
+    const provider=new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    await user.linkWithRedirect(provider);
+  }catch(error){
+    console.error('Link Google to legacy teacher:',error);
+    const messages={
+      'auth/credential-already-in-use':'یہ Google اکاؤنٹ کسی دوسرے Firebase UID سے منسلک ہے؛ خودکار ضم نہیں کیا جائے گا۔',
+      'auth/provider-already-linked':'اس استاد اکاؤنٹ کے ساتھ Google پہلے ہی منسلک ہے۔',
+      'auth/operation-not-allowed':'Firebase میں Google لاگ اِن فعال نہیں۔'
+    };
+    legacyTeacherLinkStatus((messages[error.code]||'Google منسلک نہیں ہو سکا۔')+' (Firebase: '+(error.code||error.message||'unknown')+')');
+  }finally{$('legacyTeacherLinkGoogle').disabled=false}
+};
 $('mosqueLoginDemo').onclick=async()=>{
   const auth=window.atifFirebase?.auth;
   if(!auth){teacherAuthStatus('Firebase شروع نہیں ہوا۔ انٹرنیٹ اور صفحہ دوبارہ لوڈ ہونے کی جانچ کریں۔');return}
