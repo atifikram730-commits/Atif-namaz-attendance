@@ -411,6 +411,30 @@ if(window.atifFirebase?.auth){
     }
   });
 }
+// Resolve redirect results so Google sign-in/link errors are surfaced after the browser returns.
+if(window.atifFirebase?.auth){
+  window.atifFirebase.auth.getRedirectResult().then(result=>{
+    if(!result?.user)return;
+    const user=result.user;
+    const linkedGoogle=user.providerData?.some(provider=>provider.providerId==='google.com');
+    if(linkedGoogle){
+      teacherAuthStatus('Google اکاؤنٹ کامیابی سے منسلک/لاگ اِن ہو گیا۔ استاد کا محفوظ اکاؤنٹ کھولنے کے لیے بٹن دبائیں۔');
+      $('resumeTeacherSession').hidden=false;$('signOutAccount').hidden=false;
+    }
+  }).catch(error=>{
+    console.error('Firebase redirect result:',error);
+    const messages={
+      'auth/credential-already-in-use':'یہ Google اکاؤنٹ کسی دوسرے Firebase UID سے منسلک ہے؛ کوئی اکاؤنٹ ضم نہیں کیا گیا۔',
+      'auth/provider-already-linked':'اس استاد اکاؤنٹ کے ساتھ Google پہلے ہی منسلک ہے۔',
+      'auth/unauthorized-domain':'یہ ویب سائٹ Firebase کے Authorized domains میں شامل نہیں۔',
+      'auth/operation-not-allowed':'Firebase میں Google لاگ اِن فعال نہیں۔'
+    };
+    const message=messages[error.code]||'Google لاگ اِن/لنک مکمل نہیں ہو سکا۔';
+    teacherAuthStatus(message+' (Firebase: '+(error.code||'unknown')+')');
+    legacyTeacherLinkStatus(message+' (Firebase: '+(error.code||'unknown')+')');
+  });
+}
+
 let parentConfirmation=null,parentRecaptcha=null,parentSessionActive=false,parentLinkedChildren=[];
 function parentStatus(message){$('parentAuthStatus').textContent=message}
 function isCurrentParentSession(phone){
