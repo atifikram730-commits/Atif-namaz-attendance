@@ -81,6 +81,28 @@ service cloud.firestore {
         );
     }
 
+    function hasValidNewMosque(data, uid) {
+      return data.keys().hasAll([
+          'name', 'phone', 'ownerUid', 'activeTeacherUid',
+          'pendingTeacherPhone', 'teacherName', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'phone', 'ownerUid', 'activeTeacherUid',
+          'pendingTeacherPhone', 'teacherName', 'createdAt'
+        ])
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 100
+        && data.phone is string
+        && data.phone.size() <= 20
+        && data.ownerUid == uid
+        && data.activeTeacherUid == uid
+        && data.pendingTeacherPhone == null
+        && data.teacherName is string
+        && data.teacherName.size() <= 80
+        && data.createdAt == request.time;
+    }
+
     function hasValidPendingTeacherNomination(data) {
       return data.pendingTeacherPhone is string
         && data.pendingTeacherPhone.matches('^[+][1-9][0-9]{7,14}$')
@@ -180,9 +202,7 @@ service cloud.firestore {
     match /mosques/{mosqueId} {
       // The first verified teacher creates the mosque and private lookup profile together.
       allow create: if hasVerifiedTeacherIdentity()
-        && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.activeTeacherUid == request.auth.uid
-        && request.resource.data.pendingTeacherPhone == null
+        && hasValidNewMosque(request.resource.data, request.auth.uid)
         && profileCreatedForMosqueAfterWrite(mosqueId, request.auth.uid);
 
       allow read: if isActiveTeacher(mosqueId);
