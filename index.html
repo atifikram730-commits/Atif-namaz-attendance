@@ -119,21 +119,28 @@
       <div class="section-heading"><div><h2>مسجد اور والدین کا لاگ اِن</h2><p>استاد اور والدین کے الگ محفوظ لاگ اِن</p></div></div>
       <div class="panel form-grid">
         <h3>مسجد / استاد کا لاگ اِن</h3>
-        <label>مسجد کا رجسٹرڈ موبائل نمبر<input id="mosqueLoginPhone" inputmode="tel" placeholder="موبائل نمبر"></label>
-        <button id="mosqueLoginDemo" class="primary" type="button">موبائل پر OTP بھیجیں</button>
-        <div id="recaptcha-container"></div>
-        <label id="teacherOtpWrap" hidden>موصولہ OTP درج کریں<input id="teacherOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ہندسوں کا کوڈ"></label>
-        <button id="verifyTeacherOtp" class="secondary" type="button" hidden>OTP کی تصدیق کریں</button>
+        <button id="mosqueLoginDemo" class="primary" type="button">Google سے استاد لاگ اِن کریں</button>
         <button id="resumeTeacherSession" class="primary" type="button" hidden>استاد کا محفوظ اکاؤنٹ کھولیں</button>
         <button id="signOutAccount" class="danger" type="button" hidden>اکاؤنٹ سے لاگ آؤٹ کریں</button>
-        <p id="teacherAuthStatus" class="muted" aria-live="polite">استاد کا موبائل نمبر درج کرکے OTP حاصل کریں۔</p>
+        <p id="teacherAuthStatus" class="muted" aria-live="polite">استاد Google اکاؤنٹ سے لاگ اِن کریں۔</p>
         <div id="createMosquePanel" class="panel form-grid" hidden>
           <h3>نئی مسجد رجسٹر کریں</h3>
           <label>مسجد کا نام<input id="newMosqueName" required maxlength="100" placeholder="مسجد کا نام"></label>
           <button id="createMosqueButton" class="primary" type="button">مسجد کا محفوظ اکاؤنٹ بنائیں</button>
           <p class="muted">یہ صرف خالی مسجد اکاؤنٹ بنائے گا۔ پرانا مقامی ڈیٹا خودکار طور پر اپ لوڈ نہیں ہوگا۔</p>
         </div>
-        <p class="muted">OTP استاد کی شناخت کرتا ہے۔ فعال استاد کے لاگ اِن کے بعد طلبہ اور حاضری اسی مسجد کے محفوظ Firebase ریکارڈ سے منسلک ہوتے ہیں۔ سرپرست کے نمبر کو OTP تصدیق سے پہلے والدین کی اجازت نہیں سمجھا جائے گا۔</p>
+        <p class="muted">استاد کی شناخت تصدیق شدہ Google اکاؤنٹ کے UID سے ہوگی۔ والدین کا موبائل OTP الگ رہے گا؛ بچے کا Gmail درکار نہیں۔</p>
+      <div id="legacyTeacherLinkPanel" class="panel form-grid">
+        <h3>پرانے استاد کا Google سے محفوظ لنک</h3>
+        <p class="muted">پہلے اسی موبائل نمبر سے OTP تصدیق کریں جو پرانی استاد مسجد کے ساتھ رجسٹرڈ تھا۔ پھر Google اکاؤنٹ اسی Firebase UID کے ساتھ منسلک ہوگا؛ نئی مسجد نہیں بنے گی۔</p>
+        <label>پرانے استاد کا رجسٹرڈ موبائل نمبر<input id="legacyTeacherPhone" inputmode="tel" placeholder="+919876543210"></label>
+        <button id="legacyTeacherSendOtp" class="secondary" type="button">پرانے استاد کے نمبر پر OTP بھیجیں</button>
+        <div id="legacy-teacher-recaptcha"></div>
+        <label id="legacyTeacherOtpWrap" hidden>موصولہ OTP درج کریں<input id="legacyTeacherOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ہندسوں کا کوڈ"></label>
+        <button id="legacyTeacherVerifyOtp" class="secondary" type="button" hidden>OTP کی تصدیق کریں</button>
+        <button id="legacyTeacherLinkGoogle" class="primary" type="button" hidden>اسی پرانے استاد اکاؤنٹ سے Google منسلک کریں</button>
+        <p id="legacyTeacherLinkStatus" class="muted" aria-live="polite">یہ مرحلہ پرانے استاد کا موجودہ UID برقرار رکھنے کے لیے ہے۔</p>
+      </div>
       </div>
       <div class="panel form-grid">
         <h3>والدین / سرپرست کا لاگ اِن</h3>

@@ -12,6 +12,16 @@ service cloud.firestore {
         && request.auth.token.phone_number is string;
     }
 
+    function hasVerifiedGoogle() {
+      return signedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'google.com';
+    }
+
+    function hasVerifiedTeacherIdentity() {
+      return hasVerifiedPhone() || hasVerifiedGoogle();
+    }
+
     function mosquePath(mosqueId) {
       return /databases/$(database)/documents/mosques/$(mosqueId);
     }
@@ -33,25 +43,42 @@ service cloud.firestore {
     }
 
     function isActiveTeacher(mosqueId) {
-      return hasVerifiedPhone()
-        && mosqueData(mosqueId).activeTeacherUid == request.auth.uid;
+      return mosqueData(mosqueId).activeTeacherUid == request.auth.uid
+        && (
+          hasVerifiedPhone()
+          || (hasVerifiedGoogle()
+            && exists(teacherProfilePath(request.auth.uid))
+            && get(teacherProfilePath(request.auth.uid)).data.mosqueId == mosqueId
+            && get(teacherProfilePath(request.auth.uid)).data.authProvider == 'google.com')
+        );
     }
 
     function profileCreatedForMosqueAfterWrite(mosqueId, uid) {
       return existsAfter(teacherProfilePath(uid))
         && getAfter(teacherProfilePath(uid)).data.mosqueId == mosqueId
-        && getAfter(teacherProfilePath(uid)).data.phoneNumber
-          == request.auth.token.phone_number;
+        && (
+          (hasVerifiedPhone()
+            && getAfter(teacherProfilePath(uid)).data.phoneNumber == request.auth.token.phone_number)
+          || (hasVerifiedGoogle()
+            && getAfter(teacherProfilePath(uid)).data.authProvider == 'google.com')
+        );
     }
 
     function hasValidTeacherProfile(data, uid) {
-      return data.keys().hasAll(['mosqueId', 'phoneNumber', 'createdAt'])
-        && data.keys().hasOnly(['mosqueId', 'phoneNumber', 'createdAt'])
+      return uid == request.auth.uid
         && data.mosqueId is string
         && data.mosqueId.size() > 0
-        && data.phoneNumber == request.auth.token.phone_number
         && data.createdAt == request.time
-        && uid == request.auth.uid;
+        && (
+          (hasVerifiedPhone()
+            && data.keys().hasAll(['mosqueId', 'phoneNumber', 'createdAt'])
+            && data.keys().hasOnly(['mosqueId', 'phoneNumber', 'createdAt'])
+            && data.phoneNumber == request.auth.token.phone_number)
+          || (hasVerifiedGoogle()
+            && data.keys().hasAll(['mosqueId', 'authProvider', 'createdAt'])
+            && data.keys().hasOnly(['mosqueId', 'authProvider', 'createdAt'])
+            && data.authProvider == 'google.com')
+        );
     }
 
     function hasValidPendingTeacherNomination(data) {
@@ -142,7 +169,7 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid == uid;
 
       // Profile creation must be atomic with creating/accepting the matching mosque.
-      allow create: if hasVerifiedPhone()
+      allow create: if hasVerifiedTeacherIdentity()
         && hasValidTeacherProfile(request.resource.data, uid)
         && existsAfter(mosquePath(request.resource.data.mosqueId))
         && getAfter(mosquePath(request.resource.data.mosqueId)).data.activeTeacherUid == uid;
@@ -152,7 +179,7 @@ service cloud.firestore {
 
     match /mosques/{mosqueId} {
       // The first verified teacher creates the mosque and private lookup profile together.
-      allow create: if hasVerifiedPhone()
+      allow create: if hasVerifiedTeacherIdentity()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.activeTeacherUid == request.auth.uid
         && request.resource.data.pendingTeacherPhone == null
@@ -192,7 +219,7 @@ service cloud.firestore {
         // be paired atomically with exactly the corresponding child operation.
         allow read: if metaId == 'activeChildren' && isActiveTeacher(mosqueId);
         allow create: if metaId == 'activeChildren'
-          && hasVerifiedPhone()
+          && hasVerifiedTeacherIdentity()
           && !exists(mosquePath(mosqueId))
           && getAfter(mosquePath(mosqueId)).data.activeTeacherUid == request.auth.uid
           && request.resource.data.keys().hasOnly([
