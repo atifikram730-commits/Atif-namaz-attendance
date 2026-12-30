@@ -127,9 +127,7 @@ async function confirmParentMessage(messageId){const message=(db.messages||[]).f
 async function rejectParentMessage(messageId){const message=(db.messages||[]).find(item=>item.id===messageId);if(!message||message.status!=='pending'||!activeMosqueId)return;if(!confirm('کیا آپ اس اطلاع کو نامنظور کرنا چاہتے ہیں؟ اس سے حاضری درج یا تبدیل نہیں ہوگی۔'))return;try{const ref=window.atifFirebase.firestore.collection('mosques').doc(activeMosqueId).collection('messages').doc(messageId);await ref.update({status:'rejected',reviewedAt:firebase.firestore.FieldValue.serverTimestamp()});alert('اطلاع نامنظور ہوگئی۔ حاضری میں کوئی تبدیلی نہیں کی گئی۔')}catch(error){console.error('Reject parent message:',error);alert('اطلاع نامنظور محفوظ نہیں ہو سکی۔')}}
 function renderMessages(){pruneExpiredMessages(true);const sel=$('messageStudent'),old=sel.value;sel.innerHTML='<option value="">طالب علم منتخب کریں</option>'+db.students.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');if(db.students.some(s=>s.id===old))sel.value=old;const el=$('messageList');el.innerHTML='';(db.messages||[]).slice().reverse().forEach(m=>{const s=db.students.find(x=>x.id===m.studentId);const d=document.createElement('div');d.className='message-item';const details=[m.attendanceDate,m.prayer].filter(Boolean).join(' — ');const status=m.status==='pending'?'استاد کی تصدیق درکار':m.status==='confirmed'?'استاد نے منظور کر دیا':m.status==='rejected'?'استاد نے نامنظور کر دیا':'محفوظ شدہ';d.innerHTML=`<strong>${esc(s?.name||'نامعلوم طالب علم')} — ${esc(m.type)}</strong><p>${esc(m.text)}</p><small>${esc(details?details+' — ':'')}${esc(m.date)} — ${status}</small>`;if(m.status==='pending'&&activeMosqueId){const isAttendanceNotice=m.prayer&&m.attendanceDate&&(m.type.includes('گھر میں نماز')||m.type.includes('دوسری مسجد میں نماز'));const approve=document.createElement('button');approve.type='button';approve.className='secondary';approve.textContent=isAttendanceNotice?'حاضری منظور کریں':'اطلاع منظور کریں';approve.onclick=()=>confirmParentMessage(m.id);const reject=document.createElement('button');reject.type='button';reject.className='secondary';reject.textContent='نامنظور کریں';reject.onclick=()=>rejectParentMessage(m.id);d.append(approve,reject)}el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی پیغام موجود نہیں۔</div>'}
 function renderParentPreview(){const el=$('parentChildrenPreview');el.innerHTML='';if(!db.students.length){el.innerHTML='<div class="muted">بچے شامل کرنے کے بعد یہاں منسلک بچوں کی رپورٹ کا نمونہ دکھے گا۔</div>';return}db.students.forEach(s=>{const d=document.createElement('div');d.className='student-item';d.innerHTML=`<strong>${esc(s.name)}</strong><span class="muted">الگ رپورٹ</span>`;el.append(d)})}
-// حقیقی استاد OTP لاگ اِن: SMS صرف استاد کے بٹن دبانے پر بھیجا جاتا ہے۔
-let teacherConfirmation=null;
-let teacherRecaptcha=null;
+// استاد کا بنیادی لاگ اِن Google Sign-In ہے؛ والدین کا فون OTP الگ برقرار ہے۔
 function teacherAuthStatus(message){$('teacherAuthStatus').textContent=message}
 let activeMosqueId=null;
 showTransferMosqueId();
@@ -188,7 +186,10 @@ async function resolveTeacherMosque(user){
       return;
     }
     const profile=profileSnap.data();
-    if(profile.phoneNumber!==user.phoneNumber){teacherAuthStatus('اکاؤنٹ کی حفاظتی معلومات مطابقت نہیں رکھتیں۔ مدد حاصل کریں۔');return}
+    const isGoogleTeacher=user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
+    if(isGoogleTeacher ? profile.authProvider!=='google.com' : profile.phoneNumber!==user.phoneNumber){
+      teacherAuthStatus('اکاؤنٹ کی حفاظتی معلومات مطابقت نہیں رکھتیں۔ مدد حاصل کریں۔');return
+    }
     const mosqueSnap=await firestore.collection('mosques').doc(profile.mosqueId).get();
     if(generation!==authSessionGeneration||window.atifFirebase?.auth?.currentUser?.uid!==user.uid)return;
     if(!mosqueSnap.exists){teacherAuthStatus('اس استاد کی مسجد دستیاب نہیں۔ منتظم سے رابطہ کریں۔');return}
@@ -213,7 +214,8 @@ $('createMosqueButton').onclick=async()=>{
   const user=window.atifFirebase?.auth?.currentUser;
   const firestore=window.atifFirebase?.firestore;
   const name=$('newMosqueName').value.trim();
-  if(!user||!user.phoneNumber){teacherAuthStatus('پہلے موبائل OTP کی تصدیق کریں۔');return}
+  const isGoogleTeacher=!!user&&user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
+  if(!isGoogleTeacher){teacherAuthStatus('پہلے اپنے تصدیق شدہ Google اکاؤنٹ سے لاگ اِن کریں۔');return}
   if(!name){teacherAuthStatus('مسجد کا نام درج کریں۔');return}
   if(!firestore){teacherAuthStatus('Firestore دستیاب نہیں۔');return}
   $('createMosqueButton').disabled=true;
@@ -224,7 +226,7 @@ $('createMosqueButton').onclick=async()=>{
     const batch=firestore.batch();
     batch.set(mosqueRef,{
       name,
-      phone:user.phoneNumber,
+      phone:'',
       ownerUid:user.uid,
       activeTeacherUid:user.uid,
       pendingTeacherPhone:null,
@@ -233,7 +235,7 @@ $('createMosqueButton').onclick=async()=>{
     });
     batch.set(profileRef,{
       mosqueId:mosqueRef.id,
-      phoneNumber:user.phoneNumber,
+      authProvider:'google.com',
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     batch.set(capacityRef,{
@@ -248,7 +250,7 @@ $('createMosqueButton').onclick=async()=>{
     showTransferMosqueId();
     startMosqueRecordSync(activeMosqueId);
     db.mosque=name;
-    db.mosquePhone=user.phoneNumber;
+    db.mosquePhone='';
     db.teacherName='';
     try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local display cache was not updated:',error)}
     render();
@@ -268,56 +270,27 @@ function normalizeIndianPhone(value){
 $('mosqueLoginDemo').onclick=async()=>{
   const auth=window.atifFirebase?.auth;
   if(!auth){teacherAuthStatus('Firebase شروع نہیں ہوا۔ انٹرنیٹ اور صفحہ دوبارہ لوڈ ہونے کی جانچ کریں۔');return}
-  const phone=normalizeIndianPhone($('mosqueLoginPhone').value);
-  if(!phone){teacherAuthStatus('درست موبائل نمبر درج کریں۔ مثال: +919876543210');return}
-  $('mosqueLoginDemo').disabled=true;
-  teacherAuthStatus('محفوظ تصدیق تیار ہو رہی ہے…');
+  const button=$('mosqueLoginDemo');button.disabled=true;
+  teacherAuthStatus('Google محفوظ لاگ اِن کھولا جا رہا ہے…');
   try{
-    if(teacherRecaptcha){try{teacherRecaptcha.clear()}catch{}teacherRecaptcha=null}
-    teacherRecaptcha=new firebase.auth.RecaptchaVerifier('recaptcha-container',{size:'normal'});
-    await teacherRecaptcha.render();
-    teacherConfirmation=await auth.signInWithPhoneNumber(phone,teacherRecaptcha);
-    $('teacherOtpWrap').hidden=false;
-    $('verifyTeacherOtp').hidden=false;
-    $('mosqueLoginPhone').value=phone;
-    teacherAuthStatus('OTP بھیج دیا گیا ہے۔ SMS میں موصولہ 6 ہندسوں کا کوڈ درج کریں۔');
+    const provider=new firebase.auth.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    await auth.signInWithRedirect(provider);
   }catch(error){
-    console.error('Teacher phone OTP:',error);
+    console.error('Teacher Google sign-in:',error);
     const messages={
-      'auth/invalid-phone-number':'موبائل نمبر درست نہیں ہے۔',
-      'auth/too-many-requests':'بہت زیادہ کوششیں ہوئیں۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
-      'auth/quota-exceeded':'آج کی SMS حد پوری ہو گئی ہے۔',
-      'auth/unauthorized-domain':'یہ ویب سائٹ Firebase کے Authorized domains میں شامل نہیں۔'
+      'auth/unauthorized-domain':'یہ ویب سائٹ Firebase کے Authorized domains میں شامل نہیں۔',
+      'auth/operation-not-allowed':'Firebase میں Google لاگ اِن فراہم کنندہ فعال نہیں۔'
     };
-    teacherAuthStatus((messages[error.code]||'OTP نہیں بھیجا جا سکا۔')+' (Firebase: '+(error.code||error.message||'unknown')+')');
-    if(teacherRecaptcha){try{teacherRecaptcha.clear()}catch{}teacherRecaptcha=null}
-  }finally{$('mosqueLoginDemo').disabled=false}
-};
-$('verifyTeacherOtp').onclick=async()=>{
-  const code=$('teacherOtpCode').value.trim();
-  if(!teacherConfirmation){teacherAuthStatus('پہلے OTP حاصل کریں۔');return}
-  if(!/^\d{6}$/.test(code)){teacherAuthStatus('6 ہندسوں کا OTP درج کریں۔');return}
-  $('verifyTeacherOtp').disabled=true;
-  try{
-    const result=await teacherConfirmation.confirm(code);
-    const user=result.user;
-    $('teacherOtpWrap').hidden=true;
-    $('verifyTeacherOtp').hidden=true;
-    $('teacherOtpCode').value='';
-    teacherConfirmation=null;
-    $('resumeTeacherSession').hidden=false;
-    teacherAuthStatus('موبائل کی تصدیق کامیاب۔ اب استاد کا محفوظ اکاؤنٹ کھولنے کے لیے نیچے والا بٹن دبائیں۔');
-  }catch(error){
-    console.error('Teacher OTP verification:',error);
-    teacherAuthStatus(error.code==='auth/invalid-verification-code'?'OTP درست نہیں۔ دوبارہ چیک کریں۔':'OTP کی تصدیق نہیں ہو سکی۔ دوبارہ کوشش کریں۔');
-  }finally{$('verifyTeacherOtp').disabled=false}
+    teacherAuthStatus((messages[error.code]||'Google لاگ اِن شروع نہیں ہو سکا۔')+' (Firebase: '+(error.code||error.message||'unknown')+')');
+  }finally{button.disabled=false}
 };
 $('resumeTeacherSession').onclick=()=>{
   const user=window.atifFirebase?.auth?.currentUser;
-  if(!user?.phoneNumber){teacherAuthStatus('پہلے موبائل OTP سے لاگ اِن کریں۔');return}
-  stopMosqueRecordSync();
-  activeMosqueId=null;
-  resolveTeacherMosque(user);
+  if(!user?.emailVerified||!user.providerData?.some(provider=>provider.providerId==='google.com')){
+    teacherAuthStatus('پہلے تصدیق شدہ Google اکاؤنٹ سے لاگ اِن کریں۔');return
+  }
+  stopMosqueRecordSync();activeMosqueId=null;resolveTeacherMosque(user);
 };
 
 $('signOutAccount').onclick=async()=>{
@@ -345,12 +318,16 @@ if(window.atifFirebase?.auth){
     $('createMosquePanel').hidden=true;
     $('resumeTeacherSession').hidden=true;$('signOutAccount').hidden=true;
     parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
-    if(user?.phoneNumber){
-      $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;$('signOutAccount').hidden=false;
-      teacherAuthStatus('موبائل لاگ اِن موجود ہے۔ استاد یا والدین کا کردار الگ سے منتخب کریں۔');
+    if(user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com')){
+      $('resumeTeacherSession').hidden=false;$('signOutAccount').hidden=false;
+      teacherAuthStatus('Google لاگ اِن کامیاب۔ استاد کا محفوظ اکاؤنٹ کھولنے کے لیے بٹن دبائیں۔');
+      parentStatus('والدین اپنے موبائل نمبر سے الگ OTP تصدیق کریں۔');
+    }else if(user?.phoneNumber){
+      $('activateParentSession').hidden=false;$('signOutAccount').hidden=false;
+      teacherAuthStatus('یہ موبائل سیشن والدین کے OTP کے لیے ہے۔ استاد Google سے لاگ اِن کریں۔');
       parentStatus('موبائل لاگ اِن موجود ہے۔ والدین کا محدود اکاؤنٹ فعال کرنے کے لیے بٹن دبائیں۔');
     }else{
-      teacherAuthStatus('استاد لاگ اِن کے لیے موبائل OTP استعمال کریں۔ والدین بھی اپنے نمبر سے OTP لے سکتے ہیں۔');
+      teacherAuthStatus('استاد Google اکاؤنٹ سے لاگ اِن کریں۔ والدین اپنے نمبر سے الگ OTP حاصل کریں۔');
       parentStatus('سرپرست اپنا موبائل نمبر درج کرکے OTP حاصل کریں۔');
     }
   });
