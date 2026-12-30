@@ -798,6 +798,46 @@ test("verified Google identity can create a new mosque and UID-bound teacher pro
   await assertSucceeds(batch.commit());
 });
 
+test("first-time Google mosque onboarding rejects unverified identities and privileged extra fields", async () => {
+  const unverifiedDb = env.authenticatedContext("google-unverified-new", {
+    email: "unverified@example.com", email_verified: false,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const unverifiedBatch = writeBatch(unverifiedDb);
+  unverifiedBatch.set(doc(unverifiedDb, "mosques", "unverified-mosque"), {
+    name: "Unverified Mosque", phone: "", ownerUid: "google-unverified-new",
+    activeTeacherUid: "google-unverified-new", pendingTeacherPhone: null,
+    teacherName: "", createdAt: serverTimestamp()
+  });
+  unverifiedBatch.set(doc(unverifiedDb, "teacherProfiles", "google-unverified-new"), {
+    mosqueId: "unverified-mosque", authProvider: "google.com",
+    createdAt: serverTimestamp()
+  });
+  unverifiedBatch.set(doc(unverifiedDb, "mosques", "unverified-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
+  await assertFails(unverifiedBatch.commit());
+
+  const verifiedDb = env.authenticatedContext("google-extra-field", {
+    email: "verified@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const maliciousBatch = writeBatch(verifiedDb);
+  maliciousBatch.set(doc(verifiedDb, "mosques", "mosque-with-extra-field"), {
+    name: "Unexpected Admin Fields", phone: "", ownerUid: "google-extra-field",
+    activeTeacherUid: "google-extra-field", pendingTeacherPhone: null,
+    teacherName: "", createdAt: serverTimestamp(), isAdmin: true
+  });
+  maliciousBatch.set(doc(verifiedDb, "teacherProfiles", "google-extra-field"), {
+    mosqueId: "mosque-with-extra-field", authProvider: "google.com",
+    createdAt: serverTimestamp()
+  });
+  maliciousBatch.set(doc(verifiedDb, "mosques", "mosque-with-extra-field", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
+  await assertFails(maliciousBatch.commit());
+});
+
 test("legacy phone teacher keeps the same UID and mosque access after Google provider linking", async () => {
   await seedMosqueAndChild();
   // A linked Firebase account retains the original phone teacher UID and phone claim.
