@@ -299,7 +299,7 @@ $('legacyTeacherSendOtp').onclick=async()=>{
 $('legacyTeacherVerifyOtp').onclick=async()=>{
   const code=$('legacyTeacherOtpCode').value.trim();
   if(!legacyTeacherConfirmation){legacyTeacherLinkStatus('پہلے OTP حاصل کریں۔');return}
-  if(!/^\\d{6}$/.test(code)){legacyTeacherLinkStatus('6 ہندسوں کا OTP درج کریں۔');return}
+  if(!/^\d{6}$/.test(code)){legacyTeacherLinkStatus('6 ہندسوں کا OTP درج کریں۔');return}
   $('legacyTeacherVerifyOtp').disabled=true;
   try{
     const result=await legacyTeacherConfirmation.confirm(code);
