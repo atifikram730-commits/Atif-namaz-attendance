@@ -116,9 +116,12 @@ test("first signed-in teacher can create a mosque and its child records", async 
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "new-mosque"), {
     name: "My Mosque",
+    phone: "",
     ownerUid: "teacher-first",
     activeTeacherUid: "teacher-first",
-    pendingTeacherPhone: null
+    pendingTeacherPhone: null,
+    teacherName: "",
+    createdAt: serverTimestamp()
   });
   batch.set(doc(db, "mosques", "new-mosque", "meta", "activeChildren"), {
     activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
@@ -486,7 +489,8 @@ test("active teacher can create and read mosque child and attendance records", a
   const db = env.authenticatedContext("teacher-cloud", { phone_number: "+919876543210" }).firestore();
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "cloud-mosque"), {
-    name: "Cloud Mosque", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud", pendingTeacherPhone: null
+    name: "Cloud Mosque", phone: "", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud",
+    pendingTeacherPhone: null, teacherName: "", createdAt: serverTimestamp()
   });
   batch.set(doc(db, "mosques", "cloud-mosque", "meta", "activeChildren"), {
     activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
@@ -785,8 +789,9 @@ test("verified Google identity can create a new mosque and UID-bound teacher pro
   }).firestore();
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "google-new-mosque"), {
-    name: "New Google Mosque", ownerUid: "google-new-teacher",
-    activeTeacherUid: "google-new-teacher", pendingTeacherPhone: null, teacherName: ""
+    name: "New Google Mosque", phone: "", ownerUid: "google-new-teacher",
+    activeTeacherUid: "google-new-teacher", pendingTeacherPhone: null, teacherName: "",
+    createdAt: serverTimestamp()
   });
   batch.set(doc(db, "mosques", "google-new-mosque", "meta", "activeChildren"), {
     activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
@@ -796,6 +801,46 @@ test("verified Google identity can create a new mosque and UID-bound teacher pro
     createdAt: serverTimestamp()
   });
   await assertSucceeds(batch.commit());
+});
+
+test("first-time Google mosque onboarding rejects unverified identities and privileged extra fields", async () => {
+  const unverifiedDb = env.authenticatedContext("google-unverified-new", {
+    email: "unverified@example.com", email_verified: false,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const unverifiedBatch = writeBatch(unverifiedDb);
+  unverifiedBatch.set(doc(unverifiedDb, "mosques", "unverified-mosque"), {
+    name: "Unverified Mosque", phone: "", ownerUid: "google-unverified-new",
+    activeTeacherUid: "google-unverified-new", pendingTeacherPhone: null,
+    teacherName: "", createdAt: serverTimestamp()
+  });
+  unverifiedBatch.set(doc(unverifiedDb, "teacherProfiles", "google-unverified-new"), {
+    mosqueId: "unverified-mosque", authProvider: "google.com",
+    createdAt: serverTimestamp()
+  });
+  unverifiedBatch.set(doc(unverifiedDb, "mosques", "unverified-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
+  await assertFails(unverifiedBatch.commit());
+
+  const verifiedDb = env.authenticatedContext("google-extra-field", {
+    email: "verified@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const maliciousBatch = writeBatch(verifiedDb);
+  maliciousBatch.set(doc(verifiedDb, "mosques", "mosque-with-extra-field"), {
+    name: "Unexpected Admin Fields", phone: "", ownerUid: "google-extra-field",
+    activeTeacherUid: "google-extra-field", pendingTeacherPhone: null,
+    teacherName: "", createdAt: serverTimestamp(), isAdmin: true
+  });
+  maliciousBatch.set(doc(verifiedDb, "teacherProfiles", "google-extra-field"), {
+    mosqueId: "mosque-with-extra-field", authProvider: "google.com",
+    createdAt: serverTimestamp()
+  });
+  maliciousBatch.set(doc(verifiedDb, "mosques", "mosque-with-extra-field", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
+  await assertFails(maliciousBatch.commit());
 });
 
 test("legacy phone teacher keeps the same UID and mosque access after Google provider linking", async () => {

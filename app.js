@@ -184,8 +184,15 @@ async function resolveTeacherMosque(user){
       // Do not treat an unknown Google UID as a new teacher automatically.
       // Legacy Phone Auth teachers must link providers or complete an approved migration
       // before a new mosque can be created, otherwise their existing mosque may be duplicated.
-      $('createMosquePanel').hidden=true;
-      teacherAuthStatus('اس Google اکاؤنٹ کے ساتھ ابھی استاد کی مسجد منسلک نہیں۔ اگر آپ پہلے سے استاد ہیں تو نئی مسجد نہ بنائیں؛ پرانے موبائل لاگ اِن کو محفوظ طریقے سے Google سے منسلک کرنے کا مرحلہ ابھی درکار ہے۔ منتظم سے رابطہ کریں۔');
+      // A verified Google UID with no profile may start first-time onboarding.
+      // Existing teachers must never use this path: they must link the old UID first.
+      const hasGoogleProvider=user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
+      $('createMosquePanel').hidden=!hasGoogleProvider;
+      if(hasGoogleProvider){
+        teacherAuthStatus('یہ Google اکاؤنٹ ابھی کسی مسجد سے منسلک نہیں۔ اگر آپ پہلے سے استاد ہیں تو نئی مسجد نہ بنائیں؛ پہلے پرانے استاد کا اکاؤنٹ محفوظ طریقے سے لنک کرنا ضروری ہے۔ اگر یہ پہلی بار رجسٹریشن ہے تو بعد میں مسجد کا خالی ریکارڈ بنایا جا سکتا ہے۔');
+      }else{
+        teacherAuthStatus('اس اکاؤنٹ کی Google تصدیق مکمل نہیں۔ مسجد رجسٹریشن روک دی گئی ہے۔');
+      }
       return;
     }
     const profile=profileSnap.data();
