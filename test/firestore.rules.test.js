@@ -797,3 +797,26 @@ test("verified Google identity can create a new mosque and UID-bound teacher pro
   });
   await assertSucceeds(batch.commit());
 });
+
+test("legacy phone teacher keeps the same UID and mosque access after Google provider linking", async () => {
+  await seedMosqueAndChild();
+  // A linked Firebase account retains the original phone teacher UID and phone claim.
+  // Google is now the active sign-in provider, but the original UID/profile still owns the mosque.
+  const linkedTeacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212",
+    email: "old-teacher@example.com",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  await assertSucceeds(getDoc(doc(linkedTeacherDb, "teacherProfiles", "teacher-old")));
+  await assertSucceeds(getDoc(doc(linkedTeacherDb, "mosques", "mosque-1")));
+  await assertSucceeds(getDoc(doc(linkedTeacherDb, "mosques", "mosque-1", "children", "child-1")));
+
+  const differentGoogleUid = env.authenticatedContext("different-google-uid", {
+    email: "old-teacher@example.com",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  await assertFails(getDoc(doc(differentGoogleUid, "mosques", "mosque-1")));
+  await assertFails(getDoc(doc(differentGoogleUid, "teacherProfiles", "teacher-old")));
+});
