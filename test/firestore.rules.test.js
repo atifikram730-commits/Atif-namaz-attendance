@@ -116,9 +116,12 @@ test("first signed-in teacher can create a mosque and its child records", async 
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "new-mosque"), {
     name: "My Mosque",
+    phone: "",
     ownerUid: "teacher-first",
     activeTeacherUid: "teacher-first",
-    pendingTeacherPhone: null
+    pendingTeacherPhone: null,
+    teacherName: "",
+    createdAt: serverTimestamp()
   });
   batch.set(doc(db, "mosques", "new-mosque", "meta", "activeChildren"), {
     activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
@@ -486,7 +489,8 @@ test("active teacher can create and read mosque child and attendance records", a
   const db = env.authenticatedContext("teacher-cloud", { phone_number: "+919876543210" }).firestore();
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "cloud-mosque"), {
-    name: "Cloud Mosque", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud", pendingTeacherPhone: null
+    name: "Cloud Mosque", phone: "", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud",
+    pendingTeacherPhone: null, teacherName: "", createdAt: serverTimestamp()
   });
   batch.set(doc(db, "mosques", "cloud-mosque", "meta", "activeChildren"), {
     activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
@@ -785,8 +789,9 @@ test("verified Google identity can create a new mosque and UID-bound teacher pro
   }).firestore();
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "google-new-mosque"), {
-    name: "New Google Mosque", ownerUid: "google-new-teacher",
-    activeTeacherUid: "google-new-teacher", pendingTeacherPhone: null, teacherName: ""
+    name: "New Google Mosque", phone: "", ownerUid: "google-new-teacher",
+    activeTeacherUid: "google-new-teacher", pendingTeacherPhone: null, teacherName: "",
+    createdAt: serverTimestamp()
   });
   batch.set(doc(db, "mosques", "google-new-mosque", "meta", "activeChildren"), {
     activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
