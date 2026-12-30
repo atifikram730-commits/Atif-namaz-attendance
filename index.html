@@ -130,6 +130,17 @@
           <p class="muted">یہ صرف خالی مسجد اکاؤنٹ بنائے گا۔ پرانا مقامی ڈیٹا خودکار طور پر اپ لوڈ نہیں ہوگا۔</p>
         </div>
         <p class="muted">استاد کی شناخت تصدیق شدہ Google اکاؤنٹ کے UID سے ہوگی۔ والدین کا موبائل OTP الگ رہے گا؛ بچے کا Gmail درکار نہیں۔</p>
+      <div id="legacyTeacherLinkPanel" class="panel form-grid">
+        <h3>پرانے استاد کا Google سے محفوظ لنک</h3>
+        <p class="muted">پہلے اسی موبائل نمبر سے OTP تصدیق کریں جو پرانی استاد مسجد کے ساتھ رجسٹرڈ تھا۔ پھر Google اکاؤنٹ اسی Firebase UID کے ساتھ منسلک ہوگا؛ نئی مسجد نہیں بنے گی۔</p>
+        <label>پرانے استاد کا رجسٹرڈ موبائل نمبر<input id="legacyTeacherPhone" inputmode="tel" placeholder="+919876543210"></label>
+        <button id="legacyTeacherSendOtp" class="secondary" type="button">پرانے استاد کے نمبر پر OTP بھیجیں</button>
+        <div id="legacy-teacher-recaptcha"></div>
+        <label id="legacyTeacherOtpWrap" hidden>موصولہ OTP درج کریں<input id="legacyTeacherOtpCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 ہندسوں کا کوڈ"></label>
+        <button id="legacyTeacherVerifyOtp" class="secondary" type="button" hidden>OTP کی تصدیق کریں</button>
+        <button id="legacyTeacherLinkGoogle" class="primary" type="button" hidden>اسی پرانے استاد اکاؤنٹ سے Google منسلک کریں</button>
+        <p id="legacyTeacherLinkStatus" class="muted" aria-live="polite">یہ مرحلہ پرانے استاد کا موجودہ UID برقرار رکھنے کے لیے ہے۔</p>
+      </div>
       </div>
       <div class="panel form-grid">
         <h3>والدین / سرپرست کا لاگ اِن</h3>
