@@ -189,8 +189,12 @@ async function resolveTeacherMosque(user){
       return;
     }
     const profile=profileSnap.data();
-    const isGoogleTeacher=user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
-    if(isGoogleTeacher ? profile.authProvider!=='google.com' : profile.phoneNumber!==user.phoneNumber){
+    const hasGoogleProvider=user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
+    const hasPhoneProvider=!!user.phoneNumber&&user.providerData?.some(provider=>provider.providerId==='phone');
+    const isLinkedLegacyTeacher=hasGoogleProvider&&hasPhoneProvider&&profile.phoneNumber===user.phoneNumber;
+    const isNewGoogleTeacher=hasGoogleProvider&&profile.authProvider==='google.com';
+    const isLegacyPhoneTeacher=hasPhoneProvider&&profile.phoneNumber===user.phoneNumber;
+    if(!isLinkedLegacyTeacher&&!isNewGoogleTeacher&&!isLegacyPhoneTeacher){
       teacherAuthStatus('اکاؤنٹ کی حفاظتی معلومات مطابقت نہیں رکھتیں۔ مدد حاصل کریں۔');return
     }
     const mosqueSnap=await firestore.collection('mosques').doc(profile.mosqueId).get();
@@ -290,9 +294,9 @@ $('mosqueLoginDemo').onclick=async()=>{
 };
 $('resumeTeacherSession').onclick=()=>{
   const user=window.atifFirebase?.auth?.currentUser;
-  if(!user?.emailVerified||!user.providerData?.some(provider=>provider.providerId==='google.com')){
-    teacherAuthStatus('پہلے تصدیق شدہ Google اکاؤنٹ سے لاگ اِن کریں۔');return
-  }
+  const hasGoogle=!!user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com');
+  const hasPhone=!!user?.phoneNumber&&user.providerData?.some(provider=>provider.providerId==='phone');
+  if(!hasGoogle&&!hasPhone){teacherAuthStatus('استاد کا تصدیق شدہ موبائل یا Google اکاؤنٹ درکار ہے۔');return}
   stopMosqueRecordSync();activeMosqueId=null;resolveTeacherMosque(user);
 };
 
@@ -326,8 +330,8 @@ if(window.atifFirebase?.auth){
       teacherAuthStatus('Google لاگ اِن کامیاب۔ استاد کا محفوظ اکاؤنٹ کھولنے کے لیے بٹن دبائیں۔');
       parentStatus('والدین اپنے موبائل نمبر سے الگ OTP تصدیق کریں۔');
     }else if(user?.phoneNumber){
-      $('activateParentSession').hidden=false;$('signOutAccount').hidden=false;
-      teacherAuthStatus('یہ موبائل سیشن والدین کے OTP کے لیے ہے۔ استاد Google سے لاگ اِن کریں۔');
+      $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;$('signOutAccount').hidden=false;
+      teacherAuthStatus('موبائل OTP تصدیق کامیاب۔ پرانے استاد کا اکاؤنٹ کھولیں، یا نیچے Google سے محفوظ لنک کریں۔');
       parentStatus('موبائل لاگ اِن موجود ہے۔ والدین کا محدود اکاؤنٹ فعال کرنے کے لیے بٹن دبائیں۔');
     }else{
       teacherAuthStatus('استاد Google اکاؤنٹ سے لاگ اِن کریں۔ والدین اپنے نمبر سے الگ OTP حاصل کریں۔');
