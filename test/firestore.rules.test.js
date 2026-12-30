@@ -741,3 +741,59 @@ test("attendance and parent notice dates must use a valid YYYY-MM-DD shape", asy
     }));
   }
 });
+
+
+test("verified Google teacher UID can access only its assigned mosque", async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "mosques", "google-mosque"), {
+      name: "Google Test Mosque", ownerUid: "google-teacher-uid",
+      activeTeacherUid: "google-teacher-uid", pendingTeacherPhone: null,
+      pendingTeacherName: null, teacherName: "Google Teacher"
+    });
+    await setDoc(doc(db, "mosques", "google-mosque", "meta", "activeChildren"), {
+      activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: new Date()
+    });
+    await setDoc(doc(db, "teacherProfiles", "google-teacher-uid"), {
+      mosqueId: "google-mosque", authProvider: "google.com", createdAt: new Date()
+    });
+  });
+  const googleTeacherDb = env.authenticatedContext("google-teacher-uid", {
+    email: "teacher@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const unverifiedGoogleDb = env.authenticatedContext("unverified-google-uid", {
+    email: "other@example.com", email_verified: false,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const unrelatedGoogleDb = env.authenticatedContext("unrelated-google-uid", {
+    email: "other@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  await assertSucceeds(getDoc(doc(googleTeacherDb, "mosques", "google-mosque")));
+  await assertSucceeds(getDoc(doc(googleTeacherDb, "mosques", "google-mosque", "meta", "activeChildren")));
+  await assertFails(getDoc(doc(googleTeacherDb, "mosques", "mosque-1")));
+  await assertFails(getDoc(doc(unverifiedGoogleDb, "mosques", "google-mosque")));
+  await assertFails(getDoc(doc(unrelatedGoogleDb, "mosques", "google-mosque")));
+  await assertFails(getDoc(doc(unrelatedGoogleDb, "teacherProfiles", "google-teacher-uid")));
+});
+
+test("verified Google identity can create a new mosque and UID-bound teacher profile atomically", async () => {
+  const db = env.authenticatedContext("google-new-teacher", {
+    email: "newteacher@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", "google-new-mosque"), {
+    name: "New Google Mosque", ownerUid: "google-new-teacher",
+    activeTeacherUid: "google-new-teacher", pendingTeacherPhone: null, teacherName: ""
+  });
+  batch.set(doc(db, "mosques", "google-new-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
+  batch.set(doc(db, "teacherProfiles", "google-new-teacher"), {
+    mosqueId: "google-new-mosque", authProvider: "google.com",
+    createdAt: serverTimestamp()
+  });
+  await assertSucceeds(batch.commit());
+});
