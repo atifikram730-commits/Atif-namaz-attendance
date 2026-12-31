@@ -760,6 +760,7 @@ test("Google-only teacher UID can access only its assigned mosque", async () => 
     });
     await setDoc(doc(db, "teacherProfiles", "google-teacher-uid"), {
       mosqueId: "google-mosque",
+      authProvider: "google.com",
       createdAt: new Date()
     });
   });
