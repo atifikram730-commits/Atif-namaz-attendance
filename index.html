@@ -22,6 +22,7 @@
     <div id="teacherAccountBar" class="teacher-account-bar" hidden>
       <span class="account-avatar" aria-hidden="true">●</span>
       <span class="account-identity"><strong id="teacherAccountName">استاد</strong><small id="teacherAccountEmail"></small><small id="teacherAccountStatus">لاگ اِن کی تصدیق ہو رہی ہے…</small></span>
+      <button id="teacherProfileOpen" class="account-logout" type="button">میری پروفائل</button>
       <button id="signOutAccount" class="account-logout" type="button">لاگ آؤٹ</button>
     </div>
     <span class="demo-tag">Firebase تیاری اور حفاظتی جانچ</span>
@@ -286,6 +287,18 @@
     </section>
 
     </div>
+    <section id="teacherProfilePage" class="login-gate teacher-profile-page" hidden aria-labelledby="teacherProfileTitle">
+      <button id="teacherProfileBack" class="entry-back" type="button">← ڈیش بورڈ پر واپس</button>
+      <div class="entry-brand"><h2 id="teacherProfileTitle">استاد کی پروفائل</h2><p>آپ کے محفوظ Google اکاؤنٹ کی معلومات</p></div>
+      <div class="panel form-grid">
+        <h3>اکاؤنٹ کی تفصیل</h3>
+        <p><strong>استاد کا نام:</strong> <span id="teacherProfileName">—</span></p>
+        <p><strong>Google ای میل:</strong> <span id="teacherProfileEmail">—</span></p>
+        <p id="teacherProfileStatus" class="muted">اکاؤنٹ کی تصدیق جاری ہے۔</p>
+        <button id="teacherProfileSettings" class="secondary" type="button">مسجد کی ترتیبات کھولیں</button>
+        <button id="signOutAccount" class="danger" type="button">محفوظ لاگ آؤٹ</button>
+      </div>
+    </section>
   </main>
 
   <dialog id="qrDialog">
