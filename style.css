@@ -27,3 +27,33 @@ dialog{border:0;border-radius:17px;max-width:390px;width:calc(100% - 28px);paddi
 /* Teacher photo management */
 .teacher-photo-demo{display:grid;justify-items:center;gap:14px;padding:16px;background:#eff8f2;border:1px solid var(--line);border-radius:14px}.teacher-photo-settings{width:150px;height:150px;border-radius:14px;object-fit:cover;border:3px solid var(--green);background:#fff}.teacher-photo-empty[hidden]{display:none}.teacher-photo-empty{width:150px;height:150px;border:2px dashed #9bbcaf;border-radius:14px;display:grid;place-items:center;text-align:center;padding:12px;color:var(--muted);background:#fff;font-size:13px}.teacher-photo-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%}.teacher-photo-actions button{flex:1 1 145px;margin:0}.visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.teacher-photo-actions button:disabled{opacity:.5;cursor:not-allowed}
 .report-table-wrap{width:100%;overflow-x:auto;margin-top:10px}.report-table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}.report-table th,.report-table td{border:1px solid var(--line);padding:8px;text-align:right}.report-table th{background:#edf5f0;color:var(--green)}.report-table tbody tr:nth-child(even){background:#f8fbf9}
+
+/* First screen: teacher Google sign-in gate */
+.login-gate{max-width:620px;margin:28px auto 36px;padding:24px;background:#fff;border:1px solid var(--line);border-radius:26px;box-shadow:0 12px 36px #102b4612}
+.login-brand{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#075b48,#0d8065);color:#fff;padding:18px 20px;border-radius:20px}
+.login-brand h2{margin:0;font-size:25px}.login-brand p{margin:2px 0 0;color:#e0f5ee;font-size:14px}
+.login-avatar{display:grid;place-items:center;width:66px;height:66px;flex:0 0 66px;border:3px solid #fff;border-radius:50%;font-size:0;position:relative}
+.login-avatar:before{content:"";position:absolute;top:11px;width:19px;height:19px;border-radius:50%;background:#fff}
+.login-avatar:after{content:"";position:absolute;bottom:7px;width:39px;height:21px;border-radius:24px 24px 15px 15px;background:#fff}
+.login-intro{text-align:center;color:var(--muted);margin:22px 4px;font-size:15px}
+#teacherLoginPanelHost>.panel{border:0;box-shadow:none;padding:0;margin:0}
+#teacherLoginPanelHost h3{display:none}
+#mosqueLoginDemo{width:100%;min-height:58px;font-size:17px}
+#teacherAuthStatus{padding:12px 14px;border-radius:12px;background:#eaf7f3;color:#075b48;text-align:center;font-weight:600}
+#teacherAuthStatus:before{content:"●";display:inline-block;margin-left:8px;color:#d58b24}
+#teacherAuthStatus[data-state="success"]:before{color:#15966e}
+.login-security-note{text-align:center;color:var(--muted);font-size:12px;margin:18px 0 0}
+#appShell[hidden],#teacherLoginGate[hidden]{display:none!important}
+
+/* Persistent signed-in teacher identity and logout in the main header */
+.teacher-account-bar{display:flex;align-items:center;gap:9px;max-width:100%;padding:8px 10px;border:1px solid #b8e4d8;border-radius:16px;background:#e9f8f3;color:#075b48}
+.teacher-account-bar[hidden]{display:none!important}
+.account-avatar{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:2px solid #08785f;border-radius:50%;font-size:0;position:relative;background:#0b8b70}
+.account-avatar:before{content:"";position:absolute;top:6px;width:11px;height:11px;border-radius:50%;background:white}
+.account-avatar:after{content:"";position:absolute;bottom:4px;width:23px;height:13px;border-radius:14px 14px 9px 9px;background:white}
+.account-identity{display:flex;flex-direction:column;min-width:0;gap:2px}
+.account-identity strong{font-size:13px}
+.account-identity small{font-size:11px;overflow-wrap:anywhere}
+.account-logout{white-space:nowrap;background:#075b48;color:#fff;border:0;border-radius:10px;padding:9px 11px;font-weight:700}
+.topbar{flex-wrap:wrap}
+@media(max-width:520px){.teacher-account-bar{width:100%;order:4}.account-identity{flex:1}.topbar .demo-tag{display:none}}

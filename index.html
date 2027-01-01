@@ -19,6 +19,11 @@
       <h1>عاطف نماز حاضری</h1>
       <p id="mosqueHeader">مسجد کا نام درج کریں</p>
     </div>
+    <div id="teacherAccountBar" class="teacher-account-bar" hidden>
+      <span class="account-avatar" aria-hidden="true">●</span>
+      <span class="account-identity"><strong id="teacherAccountName">استاد</strong><small id="teacherAccountEmail"></small><small id="teacherAccountStatus">لاگ اِن کی تصدیق ہو رہی ہے…</small></span>
+      <button id="signOutAccount" class="account-logout" type="button">لاگ آؤٹ</button>
+    </div>
     <span class="demo-tag">Firebase تیاری اور حفاظتی جانچ</span>
   </header>
 
@@ -30,6 +35,13 @@
       یہ تعمیراتی ورژن ہے: استاد کی پہلی مسجد رجسٹریشن، آن لائن ریکارڈ کی مکمل ہم وقت کاری اور لاگ آؤٹ کی عملی جانچ ابھی باقی ہے۔ ان جانچوں کے مکمل ہونے تک حقیقی بچوں کا ڈیٹا درج نہ کریں۔ والدین کا OTP اور محدود رسائی ابھی الگ سے حتمی جانچ کے مرحلے میں ہیں۔ استاد کی تصویر اور فیڈبیک فی الحال اسی موبائل میں محفوظ ہوتے ہیں۔
     </section>
 
+    <section id="teacherLoginGate" class="login-gate" aria-labelledby="loginTitle">
+      <div class="login-brand"><span class="login-avatar" aria-hidden="true">●</span><div><h2 id="loginTitle">عاطف نماز حاضری</h2><p>استاد کا محفوظ لاگ اِن</p></div></div>
+      <p class="login-intro">ایپ استعمال کرنے کے لیے پہلے اپنے تصدیق شدہ Google اکاؤنٹ سے لاگ اِن کریں۔ کامیاب تصدیق کے بعد ہی مسجد کا ریکارڈ کھلے گا۔</p>
+      <div id="teacherLoginPanelHost"></div>
+      <p class="login-security-note">آپ کی مسجد صرف مجاز استاد کے اکاؤنٹ سے کھلے گی۔</p>
+    </section>
+    <div id="appShell" hidden>
     <nav class="tabs" aria-label="مرکزی مینو">
       <button class="tab active" data-view="home">ڈیش بورڈ</button>
       <button class="tab" data-view="students">طلبہ</button>
@@ -260,6 +272,8 @@
         <button id="clearData" class="danger" type="button">اس نمونے کا تمام مقامی ڈیٹا حذف کریں</button>
       </div>
     </section>
+
+    </div>
   </main>
 
   <dialog id="qrDialog">

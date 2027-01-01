@@ -128,7 +128,36 @@ async function rejectParentMessage(messageId){const message=(db.messages||[]).fi
 function renderMessages(){pruneExpiredMessages(true);const sel=$('messageStudent'),old=sel.value;sel.innerHTML='<option value="">طالب علم منتخب کریں</option>'+db.students.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');if(db.students.some(s=>s.id===old))sel.value=old;const el=$('messageList');el.innerHTML='';(db.messages||[]).slice().reverse().forEach(m=>{const s=db.students.find(x=>x.id===m.studentId);const d=document.createElement('div');d.className='message-item';const details=[m.attendanceDate,m.prayer].filter(Boolean).join(' — ');const status=m.status==='pending'?'استاد کی تصدیق درکار':m.status==='confirmed'?'استاد نے منظور کر دیا':m.status==='rejected'?'استاد نے نامنظور کر دیا':'محفوظ شدہ';d.innerHTML=`<strong>${esc(s?.name||'نامعلوم طالب علم')} — ${esc(m.type)}</strong><p>${esc(m.text)}</p><small>${esc(details?details+' — ':'')}${esc(m.date)} — ${status}</small>`;if(m.status==='pending'&&activeMosqueId){const isAttendanceNotice=m.prayer&&m.attendanceDate&&(m.type.includes('گھر میں نماز')||m.type.includes('دوسری مسجد میں نماز'));const approve=document.createElement('button');approve.type='button';approve.className='secondary';approve.textContent=isAttendanceNotice?'حاضری منظور کریں':'اطلاع منظور کریں';approve.onclick=()=>confirmParentMessage(m.id);const reject=document.createElement('button');reject.type='button';reject.className='secondary';reject.textContent='نامنظور کریں';reject.onclick=()=>rejectParentMessage(m.id);d.append(approve,reject)}el.append(d)});if(!el.children.length)el.innerHTML='<div class="panel muted">ابھی کوئی پیغام موجود نہیں۔</div>'}
 function renderParentPreview(){const el=$('parentChildrenPreview');el.innerHTML='';if(!db.students.length){el.innerHTML='<div class="muted">بچے شامل کرنے کے بعد یہاں منسلک بچوں کی رپورٹ کا نمونہ دکھے گا۔</div>';return}db.students.forEach(s=>{const d=document.createElement('div');d.className='student-item';d.innerHTML=`<strong>${esc(s.name)}</strong><span class="muted">الگ رپورٹ</span>`;el.append(d)})}
 // استاد کا بنیادی لاگ اِن Google Sign-In ہے؛ والدین کا فون OTP الگ برقرار ہے۔
-function teacherAuthStatus(message){$('teacherAuthStatus').textContent=message}
+function setTeacherAppAccess(allowed){
+  const gate=$('teacherLoginGate'),shell=$('appShell');
+  if(gate)gate.hidden=!!allowed;
+  if(shell)shell.hidden=!allowed;
+  document.body.classList.toggle('teacher-app-locked',!allowed);
+}
+function mountTeacherLogin(){
+  const panel=$('mosqueLoginDemo')?.closest('.panel');
+  const host=$('teacherLoginPanelHost');
+  if(panel&&host&&!host.contains(panel))host.append(panel);
+  const logout=$('signOutAccount'),accountBar=$('teacherAccountBar');
+  if(logout&&accountBar&&!accountBar.contains(logout))accountBar.append(logout);
+  setTeacherAppAccess(false);
+}
+function updateTeacherAccount(user,status){
+  const bar=$('teacherAccountBar');
+  if(!bar)return;
+  const isGoogle=!!user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com');
+  bar.hidden=!isGoogle;
+  const logout=$('signOutAccount');if(logout)logout.hidden=!isGoogle;
+  $('teacherAccountName').textContent=user?.displayName||'استاد';
+  $('teacherAccountEmail').textContent=user?.email||'Google اکاؤنٹ';
+  $('teacherAccountStatus').textContent=status||'Google اکاؤنٹ لاگ اِن ہے';
+}
+mountTeacherLogin();
+function teacherAuthStatus(message){
+  $('teacherAuthStatus').textContent=message;
+  const status=$('teacherAuthStatus');
+  if(status)status.dataset.state=/کامیاب|الحمدللہ|منسلک ہے/.test(message)?'success':'info';
+}
 let activeMosqueId=null;
 showTransferMosqueId();
 let authSessionGeneration=0;
@@ -217,7 +246,9 @@ async function resolveTeacherMosque(user){
     try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local display cache was not updated:',error)}
     render();
     $('createMosquePanel').hidden=true;
-    teacherAuthStatus('الحمدللہ! آپ کی مسجد مل گئی: '+(data.name||'نام درج نہیں')+'۔ یہ اکاؤنٹ موجودہ فعال استاد ہے۔');
+    teacherAuthStatus('الحمدللہ! آپ کی مسجد مل گئی: '+(data.name||'نام درج نہیں')+'۔ لاگ اِن کامیاب ہے۔');
+    updateTeacherAccount(user,'لاگ اِن کامیاب — '+(data.name||'مسجد'));
+    setTeacherAppAccess(true);
   }catch(error){
     console.error('Teacher mosque lookup:',error);
     teacherAuthStatus(error.code==='permission-denied'?'اس اکاؤنٹ کو اس مسجد کے ریکارڈ تک فعال رسائی نہیں۔ سابق استاد کی رسائی ختم ہو سکتی ہے۔':'مسجد کا ریکارڈ حاصل نہیں ہو سکا۔ انٹرنیٹ اور Firebase Rules چیک کریں۔');
@@ -269,7 +300,9 @@ $('createMosqueButton').onclick=async()=>{
     try{localStorage.setItem(KEY,JSON.stringify(db))}catch(error){console.warn('Local display cache was not updated:',error)}
     render();
     $('createMosquePanel').hidden=true;
-    teacherAuthStatus('مسجد رجسٹر ہو گئی۔ اب طلبہ اور حاضری کا ریکارڈ اسی مسجد کے Firebase اکاؤنٹ سے منسلک کیا جا رہا ہے۔');
+    teacherAuthStatus('مسجد رجسٹر ہو گئی۔ لاگ اِن کامیاب ہے؛ ایپ کھل رہی ہے۔');
+    updateTeacherAccount(user,'لاگ اِن کامیاب — '+name);
+    setTeacherAppAccess(true);
   }catch(error){
     console.error('Create mosque:',error);
     teacherAuthStatus(error.code==='permission-denied'?'Firebase Rules نے مسجد بنانے کی اجازت نہیں دی۔ Rules کی جانچ درکار ہے۔':'مسجد رجسٹر نہیں ہو سکی۔ دوبارہ کوشش سے پہلے نیٹ ورک اور Firebase چیک کریں۔');
@@ -401,20 +434,26 @@ if(window.atifFirebase?.auth){
     authSessionGeneration++;
     stopMosqueRecordSync();
     activeMosqueId=null;
+    setTeacherAppAccess(false);
+    updateTeacherAccount(null,'');
     $('createMosquePanel').hidden=true;
     $('resumeTeacherSession').hidden=true;$('signOutAccount').hidden=true;
     parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
     if(user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com')){
-      $('resumeTeacherSession').hidden=false;$('signOutAccount').hidden=false;
-      teacherAuthStatus('Google لاگ اِن کامیاب۔ استاد کا محفوظ اکاؤنٹ کھولنے کے لیے بٹن دبائیں۔');
+      $('resumeTeacherSession').hidden=true;
+      updateTeacherAccount(user,'مسجد کی اجازت کی تصدیق ہو رہی ہے…');
+      teacherAuthStatus('Google لاگ اِن کامیاب۔ مسجد کی اجازت کی تصدیق ہو رہی ہے…');
       parentStatus('والدین اپنے موبائل نمبر سے الگ OTP تصدیق کریں۔');
+      resolveTeacherMosque(user);
     }else if(user?.phoneNumber){
-      $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;$('signOutAccount').hidden=false;
-      teacherAuthStatus('موبائل OTP تصدیق کامیاب۔ پرانے استاد کا اکاؤنٹ کھولیں، یا نیچے Google سے محفوظ لنک کریں۔');
+      $('resumeTeacherSession').hidden=false;$('activateParentSession').hidden=false;
+      teacherAuthStatus('موبائل تصدیق موجود ہے۔ استاد کے لیے Google اکاؤنٹ لنک کرنا ضروری ہے۔');
       parentStatus('موبائل لاگ اِن موجود ہے۔ والدین کا محدود اکاؤنٹ فعال کرنے کے لیے بٹن دبائیں۔');
+      setTeacherAppAccess(false);
     }else{
-      teacherAuthStatus('استاد Google اکاؤنٹ سے لاگ اِن کریں۔ والدین اپنے نمبر سے الگ OTP حاصل کریں۔');
+      teacherAuthStatus('ابھی لاگ اِن نہیں ہوا۔ Google کے بٹن سے استاد لاگ اِن کریں۔');
       parentStatus('سرپرست اپنا موبائل نمبر درج کرکے OTP حاصل کریں۔');
+      setTeacherAppAccess(false);
     }
   });
 }
@@ -425,8 +464,8 @@ if(window.atifFirebase?.auth){
     const user=result.user;
     const linkedGoogle=user.providerData?.some(provider=>provider.providerId==='google.com');
     if(linkedGoogle){
-      teacherAuthStatus('Google اکاؤنٹ کامیابی سے منسلک/لاگ اِن ہو گیا۔ استاد کا محفوظ اکاؤنٹ کھولنے کے لیے بٹن دبائیں۔');
-      $('resumeTeacherSession').hidden=false;$('signOutAccount').hidden=false;
+      updateTeacherAccount(user,'Google لاگ اِن کامیاب — مسجد کی اجازت چیک ہو رہی ہے…');
+      teacherAuthStatus('Google لاگ اِن کامیاب۔ مسجد کی اجازت کی تصدیق ہو رہی ہے…');
     }
   }).catch(error=>{
     console.error('Firebase redirect result:',error);
