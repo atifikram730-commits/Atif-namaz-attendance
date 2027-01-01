@@ -50,22 +50,24 @@ $('copyTransferMosqueId').onclick=()=>{
 $('nominateTeacherButton').onclick=async()=>{
   const user=window.atifFirebase?.auth?.currentUser;
   const firestore=window.atifFirebase?.firestore;
-  const phone=normalizeIndianPhone($('nomineeTeacherPhone').value);
+  const email=$('nomineeTeacherEmail').value.trim();
   const name=$('nomineeTeacherName').value.trim();
-  if(!user?.uid||!activeMosqueId||!firestore){$('teacherTransferStatus').textContent='پہلے موجودہ فعال استاد کے محفوظ اکاؤنٹ میں لاگ اِن کریں۔';return}
-  if(!phone){$('teacherTransferStatus').textContent='نئے استاد کا درست موبائل نمبر درج کریں۔';return}
-  if(phone===user.phoneNumber){$('teacherTransferStatus').textContent='اپنا ہی نمبر دوبارہ نامزد نہیں کیا جا سکتا۔';return}
+  const isGoogleTeacher=!!user&&user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
+  if(!user?.uid||!activeMosqueId||!firestore||!isGoogleTeacher){$('teacherTransferStatus').textContent='صرف تصدیق شدہ Google اکاؤنٹ والا فعال استاد نامزدگی کر سکتا ہے۔';return}
+  if(!email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){ $('teacherTransferStatus').textContent='نئے استاد کا درست Google ای میل درج کریں۔';return}
+  if(email===user.email){$('teacherTransferStatus').textContent='اپنا ہی Google اکاؤنٹ دوبارہ نامزد نہیں کیا جا سکتا۔';return}
   if(!name){$('teacherTransferStatus').textContent='نئے استاد کا نام درج کریں۔';return}
-  if(!confirm('کیا آپ اس موبائل نمبر کو اسی مسجد کا نیا استاد نامزد کرنا چاہتے ہیں؟ موجودہ استاد کی اجازت نئے استاد کے قبول کرنے تک برقرار رہے گی۔'))return;
+  if(!confirm('کیا آپ اس Google ای میل والے استاد کو اسی مسجد کی ذمہ داری کے لیے نامزد کرنا چاہتے ہیں؟ موجودہ استاد کی اجازت قبولیت تک برقرار رہے گی۔'))return;
   const button=$('nominateTeacherButton');button.disabled=true;
   try{
     await firestore.collection('mosques').doc(activeMosqueId).update({
-      pendingTeacherPhone:phone,
+      pendingTeacherPhone:null,
+      pendingTeacherEmail:email,
       transferRequestedAt:firebase.firestore.FieldValue.serverTimestamp(),
       pendingTeacherName:name,
       updatedAt:firebase.firestore.FieldValue.serverTimestamp()
     });
-    $('teacherTransferStatus').textContent='نامزدگی محفوظ ہو گئی۔ مسجد کا شناختی کوڈ نئے استاد کو دیں؛ وہ اپنے OTP اکاؤنٹ سے اسے قبول کرے گا۔';
+    $('teacherTransferStatus').textContent='نامزدگی محفوظ ہو گئی۔ مسجد کا شناختی کوڈ نئے استاد کو دیں؛ وہ نامزد کردہ Google اکاؤنٹ سے لاگ اِن کرکے قبول کرے گا۔';
   }catch(error){
     console.error('Teacher nomination:',error);
     $('teacherTransferStatus').textContent=error.code==='permission-denied'?'صرف موجودہ فعال استاد نامزدگی کر سکتا ہے۔ Firebase Rules کی اجازت چیک کریں۔':'نامزدگی محفوظ نہیں ہو سکی؛ انٹرنیٹ چیک کرکے دوبارہ کوشش کریں۔';
@@ -77,7 +79,8 @@ $('acceptTeacherTransferButton').onclick=async()=>{
   const firestore=window.atifFirebase?.firestore;
   const mosqueId=$('acceptTransferMosqueId').value.trim();
   const name=$('acceptTransferTeacherName').value.trim();
-  if(!user?.uid||!user.phoneNumber){$('teacherTransferStatus').textContent='پہلے اپنے موبائل پر OTP کی تصدیق کرکے لاگ اِن کریں۔';return}
+  const isGoogleTeacher=!!user&&user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
+  if(!user?.uid||!isGoogleTeacher||!user.email){$('teacherTransferStatus').textContent='پہلے نامزد کردہ Google اکاؤنٹ سے تصدیق کرکے لاگ اِن کریں۔';return}
   if(!firestore){$('teacherTransferStatus').textContent='Firebase دستیاب نہیں۔';return}
   if(!/^[A-Za-z0-9_-]{10,80}$/.test(mosqueId)){ $('teacherTransferStatus').textContent='مسجد کا درست شناختی کوڈ درج کریں۔';return}
   if(!name){$('teacherTransferStatus').textContent='اپنا نام درج کریں۔';return}
@@ -90,13 +93,14 @@ $('acceptTeacherTransferButton').onclick=async()=>{
     batch.update(mosqueRef,{
       activeTeacherUid:user.uid,
       pendingTeacherPhone:null,
+      pendingTeacherEmail:null,
       pendingTeacherName:null,
       teacherName:name,
       updatedAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     batch.set(profileRef,{
       mosqueId,
-      phoneNumber:user.phoneNumber,
+      authProvider:'google.com',
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     await batch.commit();
@@ -111,7 +115,7 @@ $('acceptTeacherTransferButton').onclick=async()=>{
     teacherAuthStatus('آپ اب اس مسجد کے فعال استاد ہیں۔');
   }catch(error){
     console.error('Accept teacher transfer:',error);
-    $('teacherTransferStatus').textContent=error.code==='permission-denied'?'نمبر کی نامزدگی یا نام درست نہیں، یا یہ پہلے ہی قبول ہو چکی ہے۔ اپنا وہی نام درج کریں جو موجودہ استاد نے نامزدگی میں لکھا تھا۔':'تبدیلی مکمل نہیں ہوئی؛ مسجد شناختی کوڈ اور انٹرنیٹ چیک کریں۔';
+    $('teacherTransferStatus').textContent=error.code==='permission-denied'?'یہ Google ای میل نامزد نہیں، نام درست نہیں، یا نامزدگی پہلے ہی قبول/منسوخ ہو چکی ہے۔ اسی Google اکاؤنٹ سے کوشش کریں جسے موجودہ استاد نے نامزد کیا تھا۔':'تبدیلی مکمل نہیں ہوئی؛ مسجد شناختی کوڈ اور انٹرنیٹ چیک کریں۔';
   }finally{button.disabled=false}
 };
 $('saveTeacherDemo').onclick=()=>{db.mosquePhone=$('mosquePhone').value.trim();db.teacherName=$('nextTeacherName').value.trim()||$('teacherName').value.trim();$('nextTeacherName').value='';save();alert('نمونہ معلومات اسی موبائل میں محفوظ ہو گئیں۔ حقیقی استاد کی تبدیلی Firebase میں محفوظ ہوگی۔')};
