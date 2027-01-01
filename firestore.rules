@@ -108,11 +108,12 @@ service cloud.firestore {
     function hasValidPendingTeacherNomination(data) {
       return data.pendingTeacherPhone == null
         && data.pendingTeacherEmail is string
-        && data.pendingTeacherEmail.matches('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\\\.[A-Za-z]{2,}$')
+        && data.pendingTeacherEmail.matches('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$')
         && data.pendingTeacherName is string
         && data.pendingTeacherName.size() > 0
         && data.pendingTeacherName.size() <= 80;
     }
+
     function hasValidGuardianPhones(data) {
       return data.keys().hasAll(['name', 'guardianPhones'])
         && data.keys().hasOnly(['name', 'father', 'contactPhone', 'serial', 'created', 'guardianPhones', 'archived'])
