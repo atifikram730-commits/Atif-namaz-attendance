@@ -74,3 +74,10 @@ dialog{border:0;border-radius:17px;max-width:390px;width:calc(100% - 28px);paddi
 #parentDashboardHost{display:grid;gap:12px}
 #parentDashboardHost>.panel{margin:0}
 #parentDashboardLogout{width:100%;margin:10px 0 0}
+
+
+/* Brief launch screen using the approved app icon; then reveal the existing entry/login flow. */
+.app-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#075b48;color:#fff;text-align:center;padding:24px}
+.app-splash[hidden]{display:none!important}
+.app-splash img{width:min(56vw,220px);height:min(56vw,220px);object-fit:contain;border-radius:28px}
+.app-splash h1{font-size:30px;margin:0;color:#fff}
