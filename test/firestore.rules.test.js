@@ -346,6 +346,7 @@ test("parents cannot review their own notice; active teacher can confirm or reje
     status: "rejected", reviewedAt: serverTimestamp()
   }));
 });
+// Transfer tests cover exact Google-email matching, atomic profile creation, and old-teacher revocation.
 test("teacher transfer is accepted only by the nominated verified Google account and revokes the old teacher", async () => {
   await seedMosqueAndChild();
   const oldTeacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
