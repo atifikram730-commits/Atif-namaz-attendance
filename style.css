@@ -57,3 +57,14 @@ dialog{border:0;border-radius:17px;max-width:390px;width:calc(100% - 28px);paddi
 .account-logout{white-space:nowrap;background:#075b48;color:#fff;border:0;border-radius:10px;padding:9px 11px;font-weight:700}
 .topbar{flex-wrap:wrap}
 @media(max-width:520px){.teacher-account-bar{width:100%;order:4}.account-identity{flex:1}.topbar .demo-tag{display:none}}
+
+body.parent-entry .topbar .teacher-avatar,body.parent-entry .topbar .teacher-account-bar,body.parent-entry .topbar .demo-tag{display:none!important}
+body.parent-entry main>.notice,body.parent-entry .tabs,body.parent-entry .view:not(#accounts){display:none!important}
+body.parent-entry #accounts{display:block!important}
+body.parent-entry #accounts>.section-heading,body.parent-entry #accounts>.panel:not(:nth-of-type(2)){display:none!important}
+body.parent-entry #accounts>.panel:nth-of-type(2){display:block!important;max-width:680px;margin:22px auto}
+body.parent-entry #accounts>.panel:nth-of-type(2)>h3:first-child{font-size:22px;color:#075b48}
+body.parent-entry #accounts>.panel:nth-of-type(2) #parentQrPanel[hidden]{display:none!important}
+body.parent-entry .topbar{justify-content:center}
+.parent-share-tools{display:grid;gap:9px;margin-top:16px;padding:12px;border:1px solid #b8e4d8;border-radius:14px;background:#f1faf7}
+.parent-share-tools input{direction:ltr;text-align:left}
