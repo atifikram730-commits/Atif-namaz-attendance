@@ -132,6 +132,11 @@ function setTeacherAppAccess(allowed){
   const gate=$('teacherLoginGate'),shell=$('appShell');
   if(gate)gate.hidden=!!allowed;
   if(shell)shell.hidden=!allowed;
+  if(allowed){
+    const entry=$('entryChoice'),parent=$('parentLoginGate');
+    if(entry)entry.hidden=true;
+    if(parent)parent.hidden=true;
+  }
   document.body.classList.toggle('teacher-app-locked',!allowed);
 }
 function mountTeacherLogin(){
