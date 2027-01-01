@@ -35,11 +35,23 @@
       یہ تعمیراتی ورژن ہے: استاد کی پہلی مسجد رجسٹریشن، آن لائن ریکارڈ کی مکمل ہم وقت کاری اور لاگ آؤٹ کی عملی جانچ ابھی باقی ہے۔ ان جانچوں کے مکمل ہونے تک حقیقی بچوں کا ڈیٹا درج نہ کریں۔ والدین کا OTP اور محدود رسائی ابھی الگ سے حتمی جانچ کے مرحلے میں ہیں۔ استاد کی تصویر اور فیڈبیک فی الحال اسی موبائل میں محفوظ ہوتے ہیں۔
     </section>
 
-    <section id="teacherLoginGate" class="login-gate" aria-labelledby="loginTitle">
+    <section id="entryChoice" class="entry-choice" aria-labelledby="entryTitle">
+      <div class="entry-brand"><h2 id="entryTitle">عاطف نماز حاضری</h2><p>اپنا راستہ منتخب کریں</p></div>
+      <button id="chooseTeacherPath" class="entry-option teacher-option" type="button"><strong>استاد کا راستہ</strong><span>استاد کے لیے محفوظ Google لاگ اِن</span></button>
+      <button id="chooseParentPath" class="entry-option parent-option" type="button"><strong>والدین کا راستہ</strong><span>بچے کی حاضری اور پیغامات دیکھیں</span></button>
+    </section>
+
+    <section id="teacherLoginGate" class="login-gate" aria-labelledby="loginTitle" hidden>
+      <button id="backToEntryFromTeacher" class="entry-back" type="button">← واپس</button>
       <div class="login-brand"><span class="login-avatar" aria-hidden="true">●</span><div><h2 id="loginTitle">عاطف نماز حاضری</h2><p>استاد کا محفوظ لاگ اِن</p></div></div>
       <p class="login-intro">ایپ استعمال کرنے کے لیے پہلے اپنے تصدیق شدہ Google اکاؤنٹ سے لاگ اِن کریں۔ کامیاب تصدیق کے بعد ہی مسجد کا ریکارڈ کھلے گا۔</p>
       <div id="teacherLoginPanelHost"></div>
       <p class="login-security-note">آپ کی مسجد صرف مجاز استاد کے اکاؤنٹ سے کھلے گی۔</p>
+    </section>
+    <section id="parentLoginGate" class="login-gate parent-login-gate" hidden aria-labelledby="parentEntryTitle">
+      <button id="backToEntryFromParent" class="entry-back" type="button">← واپس</button>
+      <div class="entry-brand"><h2 id="parentEntryTitle">والدین / سرپرست</h2><p>صرف اپنے منسلک بچوں کی معلومات</p></div>
+      <div id="parentLoginPanelHost"></div>
     </section>
     <div id="appShell" hidden>
     <nav class="tabs" aria-label="مرکزی مینو">
