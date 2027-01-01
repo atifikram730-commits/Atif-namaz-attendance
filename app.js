@@ -54,7 +54,7 @@ $('nominateTeacherButton').onclick=async()=>{
   const name=$('nomineeTeacherName').value.trim();
   const isGoogleTeacher=!!user&&user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
   if(!user?.uid||!activeMosqueId||!firestore||!isGoogleTeacher){$('teacherTransferStatus').textContent='صرف تصدیق شدہ Google اکاؤنٹ والا فعال استاد نامزدگی کر سکتا ہے۔';return}
-  if(!email||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){ $('teacherTransferStatus').textContent='نئے استاد کا درست Google ای میل درج کریں۔';return}
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ $('teacherTransferStatus').textContent='نئے استاد کا درست Google ای میل درج کریں۔';return}
   if(email===user.email){$('teacherTransferStatus').textContent='اپنا ہی Google اکاؤنٹ دوبارہ نامزد نہیں کیا جا سکتا۔';return}
   if(!name){$('teacherTransferStatus').textContent='نئے استاد کا نام درج کریں۔';return}
   if(!confirm('کیا آپ اس Google ای میل والے استاد کو اسی مسجد کی ذمہ داری کے لیے نامزد کرنا چاہتے ہیں؟ موجودہ استاد کی اجازت قبولیت تک برقرار رہے گی۔'))return;
