@@ -50,22 +50,24 @@ $('copyTransferMosqueId').onclick=()=>{
 $('nominateTeacherButton').onclick=async()=>{
   const user=window.atifFirebase?.auth?.currentUser;
   const firestore=window.atifFirebase?.firestore;
-  const phone=normalizeIndianPhone($('nomineeTeacherPhone').value);
+  const email=$('nomineeTeacherEmail').value.trim();
   const name=$('nomineeTeacherName').value.trim();
-  if(!user?.uid||!activeMosqueId||!firestore){$('teacherTransferStatus').textContent='پہلے موجودہ فعال استاد کے محفوظ اکاؤنٹ میں لاگ اِن کریں۔';return}
-  if(!phone){$('teacherTransferStatus').textContent='نئے استاد کا درست موبائل نمبر درج کریں۔';return}
-  if(phone===user.phoneNumber){$('teacherTransferStatus').textContent='اپنا ہی نمبر دوبارہ نامزد نہیں کیا جا سکتا۔';return}
+  const isGoogleTeacher=!!user&&user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
+  if(!user?.uid||!activeMosqueId||!firestore||!isGoogleTeacher){$('teacherTransferStatus').textContent='صرف تصدیق شدہ Google اکاؤنٹ والا فعال استاد نامزدگی کر سکتا ہے۔';return}
+  if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ $('teacherTransferStatus').textContent='نئے استاد کا درست Google ای میل درج کریں۔';return}
+  if(email===user.email){$('teacherTransferStatus').textContent='اپنا ہی Google اکاؤنٹ دوبارہ نامزد نہیں کیا جا سکتا۔';return}
   if(!name){$('teacherTransferStatus').textContent='نئے استاد کا نام درج کریں۔';return}
-  if(!confirm('کیا آپ اس موبائل نمبر کو اسی مسجد کا نیا استاد نامزد کرنا چاہتے ہیں؟ موجودہ استاد کی اجازت نئے استاد کے قبول کرنے تک برقرار رہے گی۔'))return;
+  if(!confirm('کیا آپ اس Google ای میل والے استاد کو اسی مسجد کی ذمہ داری کے لیے نامزد کرنا چاہتے ہیں؟ موجودہ استاد کی اجازت قبولیت تک برقرار رہے گی۔'))return;
   const button=$('nominateTeacherButton');button.disabled=true;
   try{
     await firestore.collection('mosques').doc(activeMosqueId).update({
-      pendingTeacherPhone:phone,
+      pendingTeacherPhone:null,
+      pendingTeacherEmail:email,
       transferRequestedAt:firebase.firestore.FieldValue.serverTimestamp(),
       pendingTeacherName:name,
       updatedAt:firebase.firestore.FieldValue.serverTimestamp()
     });
-    $('teacherTransferStatus').textContent='نامزدگی محفوظ ہو گئی۔ مسجد کا شناختی کوڈ نئے استاد کو دیں؛ وہ اپنے OTP اکاؤنٹ سے اسے قبول کرے گا۔';
+    $('teacherTransferStatus').textContent='نامزدگی محفوظ ہو گئی۔ مسجد کا شناختی کوڈ نئے استاد کو دیں؛ وہ نامزد کردہ Google اکاؤنٹ سے لاگ اِن کرکے قبول کرے گا۔';
   }catch(error){
     console.error('Teacher nomination:',error);
     $('teacherTransferStatus').textContent=error.code==='permission-denied'?'صرف موجودہ فعال استاد نامزدگی کر سکتا ہے۔ Firebase Rules کی اجازت چیک کریں۔':'نامزدگی محفوظ نہیں ہو سکی؛ انٹرنیٹ چیک کرکے دوبارہ کوشش کریں۔';
@@ -77,7 +79,8 @@ $('acceptTeacherTransferButton').onclick=async()=>{
   const firestore=window.atifFirebase?.firestore;
   const mosqueId=$('acceptTransferMosqueId').value.trim();
   const name=$('acceptTransferTeacherName').value.trim();
-  if(!user?.uid||!user.phoneNumber){$('teacherTransferStatus').textContent='پہلے اپنے موبائل پر OTP کی تصدیق کرکے لاگ اِن کریں۔';return}
+  const isGoogleTeacher=!!user&&user.emailVerified===true&&user.providerData?.some(provider=>provider.providerId==='google.com');
+  if(!user?.uid||!isGoogleTeacher||!user.email){$('teacherTransferStatus').textContent='پہلے نامزد کردہ Google اکاؤنٹ سے تصدیق کرکے لاگ اِن کریں۔';return}
   if(!firestore){$('teacherTransferStatus').textContent='Firebase دستیاب نہیں۔';return}
   if(!/^[A-Za-z0-9_-]{10,80}$/.test(mosqueId)){ $('teacherTransferStatus').textContent='مسجد کا درست شناختی کوڈ درج کریں۔';return}
   if(!name){$('teacherTransferStatus').textContent='اپنا نام درج کریں۔';return}
@@ -90,13 +93,14 @@ $('acceptTeacherTransferButton').onclick=async()=>{
     batch.update(mosqueRef,{
       activeTeacherUid:user.uid,
       pendingTeacherPhone:null,
+      pendingTeacherEmail:null,
       pendingTeacherName:null,
       teacherName:name,
       updatedAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     batch.set(profileRef,{
       mosqueId,
-      phoneNumber:user.phoneNumber,
+      authProvider:'google.com',
       createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     await batch.commit();
@@ -111,7 +115,7 @@ $('acceptTeacherTransferButton').onclick=async()=>{
     teacherAuthStatus('آپ اب اس مسجد کے فعال استاد ہیں۔');
   }catch(error){
     console.error('Accept teacher transfer:',error);
-    $('teacherTransferStatus').textContent=error.code==='permission-denied'?'نمبر کی نامزدگی یا نام درست نہیں، یا یہ پہلے ہی قبول ہو چکی ہے۔ اپنا وہی نام درج کریں جو موجودہ استاد نے نامزدگی میں لکھا تھا۔':'تبدیلی مکمل نہیں ہوئی؛ مسجد شناختی کوڈ اور انٹرنیٹ چیک کریں۔';
+    $('teacherTransferStatus').textContent=error.code==='permission-denied'?'یہ Google ای میل نامزد نہیں، نام درست نہیں، یا نامزدگی پہلے ہی قبول/منسوخ ہو چکی ہے۔ اسی Google اکاؤنٹ سے کوشش کریں جسے موجودہ استاد نے نامزد کیا تھا۔':'تبدیلی مکمل نہیں ہوئی؛ مسجد شناختی کوڈ اور انٹرنیٹ چیک کریں۔';
   }finally{button.disabled=false}
 };
 $('saveTeacherDemo').onclick=()=>{db.mosquePhone=$('mosquePhone').value.trim();db.teacherName=$('nextTeacherName').value.trim()||$('teacherName').value.trim();$('nextTeacherName').value='';save();alert('نمونہ معلومات اسی موبائل میں محفوظ ہو گئیں۔ حقیقی استاد کی تبدیلی Firebase میں محفوظ ہوگی۔')};
@@ -129,18 +133,56 @@ function renderMessages(){pruneExpiredMessages(true);const sel=$('messageStudent
 function renderParentPreview(){const el=$('parentChildrenPreview');el.innerHTML='';if(!db.students.length){el.innerHTML='<div class="muted">بچے شامل کرنے کے بعد یہاں منسلک بچوں کی رپورٹ کا نمونہ دکھے گا۔</div>';return}db.students.forEach(s=>{const d=document.createElement('div');d.className='student-item';d.innerHTML=`<strong>${esc(s.name)}</strong><span class="muted">الگ رپورٹ</span>`;el.append(d)})}
 // استاد کا بنیادی لاگ اِن Google Sign-In ہے؛ والدین کا فون OTP الگ برقرار ہے۔
 function setTeacherAppAccess(allowed){
-  const gate=$('teacherLoginGate'),shell=$('appShell');
-  if(gate)gate.hidden=!!allowed;
+  const gate=$('teacherLoginGate'),shell=$('appShell'),profile=$('teacherProfilePage');
   if(shell)shell.hidden=!allowed;
+  if(profile)profile.hidden=true;
+  if(allowed){
+    if(gate)gate.hidden=true;
+    const entry=$('entryChoice'),parent=$('parentLoginGate');
+    if(entry)entry.hidden=true;
+    if(parent)parent.hidden=true;
+  }
   document.body.classList.toggle('teacher-app-locked',!allowed);
 }
 function mountTeacherLogin(){
-  const panel=$('mosqueLoginDemo')?.closest('.panel');
+  const loginButton=$('mosqueLoginDemo');
+  const resumeButton=$('resumeTeacherSession');
+  const status=$('teacherAuthStatus');
+  const sourcePanel=loginButton?.closest('.panel');
   const host=$('teacherLoginPanelHost');
-  if(panel&&host&&!host.contains(panel))host.append(panel);
-  const logout=$('signOutAccount'),accountBar=$('teacherAccountBar');
-  if(logout&&accountBar&&!accountBar.contains(logout))accountBar.append(logout);
+  if(host&&sourcePanel&&!host.querySelector('.teacher-google-login-panel')){
+    const loginPanel=document.createElement('div');
+    loginPanel.className='panel form-grid teacher-google-login-panel';
+    const heading=document.createElement('h3');
+    heading.textContent='استاد کا محفوظ Google لاگ اِن';
+    loginPanel.append(heading);
+    [loginButton,resumeButton,status].forEach(element=>{if(element)loginPanel.append(element)});
+    host.append(loginPanel);
+  }
   setTeacherAppAccess(false);
+}
+function mountTeacherProfile(){
+  const open=$('teacherProfileOpen'),back=$('teacherProfileBack'),settings=$('teacherProfileSettings');
+  open?.addEventListener('click',()=>{
+    const user=window.atifFirebase?.auth?.currentUser;
+    const isGoogle=!!user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com');
+    if(!isGoogle||!activeMosqueId)return;
+    $('teacherProfileName').textContent=user.displayName||'استاد';
+    $('teacherProfileEmail').textContent=user.email||'Google اکاؤنٹ';
+    $('teacherProfileStatus').textContent='تصدیق شدہ استاد اکاؤنٹ';
+    $('appShell').hidden=true;
+    $('teacherProfilePage').hidden=false;
+    document.body.classList.remove('teacher-app-locked');
+  });
+  back?.addEventListener('click',()=>{
+    $('teacherProfilePage').hidden=true;
+    $('appShell').hidden=false;
+  });
+  settings?.addEventListener('click',()=>{
+    $('teacherProfilePage').hidden=true;
+    $('appShell').hidden=false;
+    show('settings');
+  });
 }
 function updateTeacherAccount(user,status){
   const bar=$('teacherAccountBar');
@@ -152,7 +194,68 @@ function updateTeacherAccount(user,status){
   $('teacherAccountEmail').textContent=user?.email||'Google اکاؤنٹ';
   $('teacherAccountStatus').textContent=status||'Google اکاؤنٹ لاگ اِن ہے';
 }
+function showEntryRoute(route){
+  const entry=$('entryChoice'),teacher=$('teacherLoginGate'),parent=$('parentLoginGate');
+  if(entry)entry.hidden=route!=='home';
+  if(teacher)teacher.hidden=route!=='teacher';
+  if(parent)parent.hidden=route!=='parent';
+  const shell=$('appShell');
+  if(shell)shell.hidden=true;
+  document.body.classList.toggle('teacher-app-locked',route!=='app');
+}
+function mountSeparateEntryPaths(){
+  const parentPanel=$('parentLoginDemo')?.closest('.panel');
+  const parentHost=$('parentLoginPanelHost'),dashboardHost=$('parentDashboardHost');
+  if(parentPanel&&parentHost&&!parentHost.contains(parentPanel)){
+    const loginPanel=document.createElement('div');loginPanel.className='panel form-grid parent-otp-panel';
+    const heading=parentPanel.querySelector('h3');if(heading)loginPanel.append(heading);
+    ['parentLoginPhone','parentLoginDemo','parent-recaptcha-container','parentOtpWrap','verifyParentOtp','activateParentSession','parentAuthStatus'].forEach(id=>{const el=$(id);if(el)loginPanel.append(el)});
+    parentHost.append(loginPanel);
+    if(dashboardHost){
+      const qr=$('parentQrPanel');if(qr)dashboardHost.append(qr);
+      const note=Array.from(parentPanel.querySelectorAll('p')).find(el=>el.textContent.includes('والدین صرف منسلک بچوں'));if(note)dashboardHost.append(note);
+      const heading2=Array.from(parentPanel.querySelectorAll('h3')).find(el=>el.textContent.includes('منسلک بچوں'));if(heading2)dashboardHost.append(heading2);
+      const preview=$('parentChildrenPreview');if(preview)dashboardHost.append(preview);
+      const messages=$('sendParentMessage')?.closest('.panel');if(messages)dashboardHost.append(messages);
+    }
+  }
+  $('chooseTeacherPath')?.addEventListener('click',()=>showEntryRoute('teacher'));
+  $('chooseParentPath')?.addEventListener('click',()=>showEntryRoute('parent'));
+  $('backToEntryFromTeacher')?.addEventListener('click',()=>showEntryRoute('home'));
+  $('backToEntryFromParent')?.addEventListener('click',()=>showEntryRoute('home'));
+  $('parentDashboardBack')?.addEventListener('click',async()=>{
+    const user=window.atifFirebase?.auth?.currentUser;
+    if(parentSessionActive||user?.phoneNumber){
+      try{
+        await window.atifFirebase.auth.signOut();
+      }catch(error){
+        console.error('Parent back sign out:',error);
+        parentStatus('لاگ آؤٹ مکمل نہیں ہو سکا۔ والدین کا صفحہ کھلا رہے گا؛ دوبارہ کوشش کریں۔');
+        return;
+      }
+      stopParentQrCamera();parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();$('parentQrPanel').hidden=true;
+    }
+    $('parentDashboardPage').hidden=true;showEntryRoute('home');
+  });
+  $('parentDashboardLogout')?.addEventListener('click',async()=>{
+    if(!window.atifFirebase?.auth?.currentUser?.phoneNumber)return;
+    try{
+      await window.atifFirebase.auth.signOut();
+    }catch(error){
+      console.error('Parent sign out:',error);
+      parentStatus('لاگ آؤٹ مکمل نہیں ہو سکا۔ والدین کا صفحہ کھلا رہے گا؛ دوبارہ کوشش کریں۔');
+      return;
+    }
+    stopParentQrCamera();parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();
+    $('parentDashboardPage').hidden=true;$('parentQrPanel').hidden=true;
+    showEntryRoute('home');
+    parentStatus('لاگ آؤٹ ہو گیا۔ دوبارہ داخل ہونے کے لیے OTP تصدیق کریں۔');
+  });
+  showEntryRoute('home');
+}
+mountSeparateEntryPaths();
 mountTeacherLogin();
+mountTeacherProfile();
 function teacherAuthStatus(message){
   $('teacherAuthStatus').textContent=message;
   const status=$('teacherAuthStatus');
@@ -438,7 +541,7 @@ if(window.atifFirebase?.auth){
     updateTeacherAccount(null,'');
     $('createMosquePanel').hidden=true;
     $('resumeTeacherSession').hidden=true;$('signOutAccount').hidden=true;
-    parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
+    parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;$('parentDashboardPage').hidden=true;
     if(user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com')){
       $('resumeTeacherSession').hidden=true;
       updateTeacherAccount(user,'مسجد کی اجازت کی تصدیق ہو رہی ہے…');
@@ -454,6 +557,7 @@ if(window.atifFirebase?.auth){
       teacherAuthStatus('ابھی لاگ اِن نہیں ہوا۔ Google کے بٹن سے استاد لاگ اِن کریں۔');
       parentStatus('سرپرست اپنا موبائل نمبر درج کرکے OTP حاصل کریں۔');
       setTeacherAppAccess(false);
+      showEntryRoute('home');
     }
   });
 }
@@ -482,7 +586,7 @@ if(window.atifFirebase?.auth){
 }
 
 let parentConfirmation=null,parentRecaptcha=null,parentSessionActive=false,parentLinkedChildren=[];
-function parentStatus(message){$('parentAuthStatus').textContent=message}
+function parentStatus(message){$('parentAuthStatus').textContent=message;const dashboardStatus=$('parentDashboardStatus');if(dashboardStatus)dashboardStatus.textContent=message}
 function isCurrentParentSession(phone){
   return parentSessionActive&&!!phone&&window.atifFirebase?.auth?.currentUser?.phoneNumber===phone;
 }
@@ -590,6 +694,7 @@ $('activateParentSession').onclick=async()=>{
   if(normalizeIndianPhone($('parentLoginPhone').value)!==user.phoneNumber){parentStatus('لاگ اِن نمبر درج کردہ سرپرست نمبر سے مختلف ہے۔ دوبارہ OTP کریں۔');return}
   stopMosqueRecordSync();activeMosqueId=null;parentSessionActive=true;parentLinkedChildren=[];
   $('parentQrPanel').hidden=false;renderParentChildren();
+  $('parentLoginGate').hidden=true;$('entryChoice').hidden=true;$('parentDashboardPage').hidden=false;
   parentStatus('والدین کا محدود سیشن فعال ہے۔ محفوظ شدہ QR روابط کی دوبارہ تصدیق ہو رہی ہے۔');
   await restoreParentLinks(user.phoneNumber);
   if(!isCurrentParentSession(user.phoneNumber))return;

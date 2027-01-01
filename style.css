@@ -57,3 +57,20 @@ dialog{border:0;border-radius:17px;max-width:390px;width:calc(100% - 28px);paddi
 .account-logout{white-space:nowrap;background:#075b48;color:#fff;border:0;border-radius:10px;padding:9px 11px;font-weight:700}
 .topbar{flex-wrap:wrap}
 @media(max-width:520px){.teacher-account-bar{width:100%;order:4}.account-identity{flex:1}.topbar .demo-tag{display:none}}
+
+/* Separate front-door choices: teacher and parent paths remain distinct */
+.entry-choice{max-width:620px;margin:28px auto 36px;padding:24px;background:#fff;border:1px solid var(--line);border-radius:26px;box-shadow:0 12px 36px #102b4612;display:grid;gap:14px}
+.entry-brand{background:linear-gradient(135deg,#075b48,#0d8065);color:#fff;padding:20px;border-radius:20px;text-align:center}
+.entry-brand h2{font-size:24px}.entry-brand p{font-size:13px;color:#e0f5ee}
+.entry-option{display:grid;gap:4px;text-align:right;padding:17px 18px;border:1px solid var(--line);border-radius:15px;background:#f7fbf9;color:var(--green);font-family:inherit}
+.entry-option strong{font-size:19px}.entry-option span{font-size:12px;color:var(--muted)}
+.teacher-option{border-right:5px solid var(--green)}.parent-option{border-right:5px solid var(--navy)}
+.entry-back{display:block;margin:0 0 14px auto;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:#f2f7f5;color:var(--green);font-family:inherit}
+.parent-login-gate #parentLoginPanelHost>.panel{margin-top:12px}
+#entryChoice[hidden],#parentLoginGate[hidden],#teacherLoginGate[hidden]{display:none!important}
+
+/* Parent access is split into login and child dashboard screens */
+.parent-dashboard-page{max-width:760px}
+#parentDashboardHost{display:grid;gap:12px}
+#parentDashboardHost>.panel{margin:0}
+#parentDashboardLogout{width:100%;margin:10px 0 0}

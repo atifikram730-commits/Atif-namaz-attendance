@@ -22,7 +22,7 @@
     <div id="teacherAccountBar" class="teacher-account-bar" hidden>
       <span class="account-avatar" aria-hidden="true">●</span>
       <span class="account-identity"><strong id="teacherAccountName">استاد</strong><small id="teacherAccountEmail"></small><small id="teacherAccountStatus">لاگ اِن کی تصدیق ہو رہی ہے…</small></span>
-      <button id="signOutAccount" class="account-logout" type="button">لاگ آؤٹ</button>
+      <button id="teacherProfileOpen" class="account-logout" type="button">میری پروفائل</button>
     </div>
     <span class="demo-tag">Firebase تیاری اور حفاظتی جانچ</span>
   </header>
@@ -35,11 +35,30 @@
       یہ تعمیراتی ورژن ہے: استاد کی پہلی مسجد رجسٹریشن، آن لائن ریکارڈ کی مکمل ہم وقت کاری اور لاگ آؤٹ کی عملی جانچ ابھی باقی ہے۔ ان جانچوں کے مکمل ہونے تک حقیقی بچوں کا ڈیٹا درج نہ کریں۔ والدین کا OTP اور محدود رسائی ابھی الگ سے حتمی جانچ کے مرحلے میں ہیں۔ استاد کی تصویر اور فیڈبیک فی الحال اسی موبائل میں محفوظ ہوتے ہیں۔
     </section>
 
-    <section id="teacherLoginGate" class="login-gate" aria-labelledby="loginTitle">
+    <section id="entryChoice" class="entry-choice" aria-labelledby="entryTitle">
+      <div class="entry-brand"><h2 id="entryTitle">عاطف نماز حاضری</h2><p>اپنا راستہ منتخب کریں</p></div>
+      <button id="chooseTeacherPath" class="entry-option teacher-option" type="button"><strong>استاد کا راستہ</strong><span>استاد کے لیے محفوظ Google لاگ اِن</span></button>
+      <button id="chooseParentPath" class="entry-option parent-option" type="button"><strong>والدین کا راستہ</strong><span>بچے کی حاضری اور پیغامات دیکھیں</span></button>
+    </section>
+
+    <section id="teacherLoginGate" class="login-gate" aria-labelledby="loginTitle" hidden>
+      <button id="backToEntryFromTeacher" class="entry-back" type="button">← واپس</button>
       <div class="login-brand"><span class="login-avatar" aria-hidden="true">●</span><div><h2 id="loginTitle">عاطف نماز حاضری</h2><p>استاد کا محفوظ لاگ اِن</p></div></div>
       <p class="login-intro">ایپ استعمال کرنے کے لیے پہلے اپنے تصدیق شدہ Google اکاؤنٹ سے لاگ اِن کریں۔ کامیاب تصدیق کے بعد ہی مسجد کا ریکارڈ کھلے گا۔</p>
       <div id="teacherLoginPanelHost"></div>
       <p class="login-security-note">آپ کی مسجد صرف مجاز استاد کے اکاؤنٹ سے کھلے گی۔</p>
+    </section>
+    <section id="parentLoginGate" class="login-gate parent-login-gate" hidden aria-labelledby="parentEntryTitle">
+      <button id="backToEntryFromParent" class="entry-back" type="button">← واپس</button>
+      <div class="entry-brand"><h2 id="parentEntryTitle">والدین / سرپرست</h2><p>صرف اپنے منسلک بچوں کی معلومات</p></div>
+      <div id="parentLoginPanelHost"></div>
+    </section>
+    <section id="parentDashboardPage" class="login-gate parent-dashboard-page" hidden aria-labelledby="parentDashboardTitle">
+      <button id="parentDashboardBack" class="entry-back" type="button">← ابتدائی صفحے پر واپس</button>
+      <div class="entry-brand"><h2 id="parentDashboardTitle">بچے کی حاضری اور پیغامات</h2><p>صرف OTP سے تصدیق شدہ سرپرست کے منسلک بچے</p></div>
+      <p id="parentDashboardStatus" class="muted" aria-live="polite">والدین کا محدود سیشن فعال ہونے کے بعد معلومات دکھائی جائیں گی۔</p>
+      <div id="parentDashboardHost"></div>
+      <button id="parentDashboardLogout" class="danger" type="button">والدین لاگ آؤٹ کریں</button>
     </section>
     <div id="appShell" hidden>
     <nav class="tabs" aria-label="مرکزی مینو">
@@ -133,7 +152,7 @@
         <h3>مسجد / استاد کا لاگ اِن</h3>
         <button id="mosqueLoginDemo" class="primary" type="button">Google سے استاد لاگ اِن کریں</button>
         <button id="resumeTeacherSession" class="primary" type="button" hidden>استاد کا محفوظ اکاؤنٹ کھولیں</button>
-        <button id="signOutAccount" class="danger" type="button" hidden>اکاؤنٹ سے لاگ آؤٹ کریں</button>
+        <button id="signOutAccountLegacy" class="danger" type="button" hidden>اکاؤنٹ سے لاگ آؤٹ کریں</button>
         <p id="teacherAuthStatus" class="muted" aria-live="polite">استاد Google اکاؤنٹ سے لاگ اِن کریں۔</p>
         <div id="createMosquePanel" class="panel form-grid" hidden>
           <h3>نئی مسجد رجسٹر کریں</h3>
@@ -188,18 +207,18 @@
       </div>
       <div class="panel form-grid">
         <h3>استاد کی محفوظ تبدیلی</h3>
-        <p class="muted">موجودہ فعال استاد نئے استاد کا تصدیق شدہ موبائل نمبر درج کرکے نامزد کرے۔ نئے استاد کو مسجد کا شناختی کوڈ دے دیں۔ قبول کرنے کے لیے نئے استاد کو اپنے OTP والے اکاؤنٹ سے لاگ اِن ہونا ہوگا۔</p>
+        <p class="muted">موجودہ فعال استاد نئے استاد کا Google ای میل اور نام درج کرکے نامزد کرے۔ مسجد کا شناختی کوڈ نئے استاد کو دے دیں۔ قبولیت صرف اسی تصدیق شدہ Google اکاؤنٹ سے ہوگی۔</p>
         <label>اس مسجد کا شناختی کوڈ<input id="transferMosqueId" readonly placeholder="استاد کے لاگ اِن کے بعد دکھائی دے گا"></label>
         <button id="copyTransferMosqueId" class="secondary" type="button">مسجد کا شناختی کوڈ کاپی کریں</button>
         <label>نئے استاد کا نام<input id="nomineeTeacherName" maxlength="80" placeholder="نئے استاد کا نام"></label>
-        <label>نئے استاد کا تصدیق شدہ موبائل نمبر<input id="nomineeTeacherPhone" inputmode="tel" placeholder="+919876543210"></label>
+        <label>نئے استاد کا Google ای میل<input id="nomineeTeacherEmail" type="email" autocomplete="email" placeholder="teacher@example.com"></label>
         <button id="nominateTeacherButton" class="primary" type="button">نئے استاد کو نامزد کریں</button>
         <p id="teacherTransferStatus" class="muted" aria-live="polite">نامزدگی کے بعد موجودہ استاد کی رسائی قبولیت تک برقرار رہے گی۔</p>
         <hr>
         <h3>نئے استاد کے لیے</h3>
         <label>موصولہ مسجد شناختی کوڈ<input id="acceptTransferMosqueId" autocomplete="off" placeholder="مسجد کا شناختی کوڈ درج کریں"></label>
         <label>نامزدگی میں درج وہی نام<input id="acceptTransferTeacherName" maxlength="80" placeholder="موجودہ استاد کا درج کردہ نام"></label>
-        <p class="muted">قبولیت کے وقت وہی نام درج کریں جو موجودہ استاد نے نامزدگی میں لکھا ہے۔</p>
+        <p class="muted">قبولیت کے لیے نامزد کردہ Google ای میل سے لاگ اِن ہونا ضروری ہے، اور وہی نام درج کریں جو موجودہ استاد نے لکھا ہے۔</p>
         <button id="acceptTeacherTransferButton" class="primary" type="button">نامزدگی قبول کرکے استاد بنیں</button>
       </div>
     </section>
@@ -274,6 +293,18 @@
     </section>
 
     </div>
+    <section id="teacherProfilePage" class="login-gate teacher-profile-page" hidden aria-labelledby="teacherProfileTitle">
+      <button id="teacherProfileBack" class="entry-back" type="button">← ڈیش بورڈ پر واپس</button>
+      <div class="entry-brand"><h2 id="teacherProfileTitle">استاد کی پروفائل</h2><p>آپ کے محفوظ Google اکاؤنٹ کی معلومات</p></div>
+      <div class="panel form-grid">
+        <h3>اکاؤنٹ کی تفصیل</h3>
+        <p><strong>استاد کا نام:</strong> <span id="teacherProfileName">—</span></p>
+        <p><strong>Google ای میل:</strong> <span id="teacherProfileEmail">—</span></p>
+        <p id="teacherProfileStatus" class="muted">اکاؤنٹ کی تصدیق جاری ہے۔</p>
+        <button id="teacherProfileSettings" class="secondary" type="button">مسجد کی ترتیبات کھولیں</button>
+        <button id="signOutAccount" class="danger" type="button">محفوظ لاگ آؤٹ</button>
+      </div>
+    </section>
   </main>
 
   <dialog id="qrDialog">

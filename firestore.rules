@@ -44,12 +44,14 @@ service cloud.firestore {
 
     function isActiveTeacher(mosqueId) {
       return mosqueData(mosqueId).activeTeacherUid == request.auth.uid
+        && exists(teacherProfilePath(request.auth.uid))
+        && get(teacherProfilePath(request.auth.uid)).data.mosqueId == mosqueId
         && (
-          hasVerifiedPhone()
-          || (hasVerifiedGoogle()
-            && exists(teacherProfilePath(request.auth.uid))
-            && get(teacherProfilePath(request.auth.uid)).data.mosqueId == mosqueId
+          (hasVerifiedGoogle()
             && get(teacherProfilePath(request.auth.uid)).data.authProvider == 'google.com')
+          || (hasVerifiedPhone()
+            && !('authProvider' in get(teacherProfilePath(request.auth.uid)).data)
+            && get(teacherProfilePath(request.auth.uid)).data.phoneNumber == request.auth.token.phone_number)
         );
     }
 
@@ -104,8 +106,9 @@ service cloud.firestore {
     }
 
     function hasValidPendingTeacherNomination(data) {
-      return data.pendingTeacherPhone is string
-        && data.pendingTeacherPhone.matches('^[+][1-9][0-9]{7,14}$')
+      return data.pendingTeacherPhone == null
+        && data.pendingTeacherEmail is string
+        && data.pendingTeacherEmail.matches('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$')
         && data.pendingTeacherName is string
         && data.pendingTeacherName.size() > 0
         && data.pendingTeacherName.size() <= 80;
@@ -213,22 +216,24 @@ service cloud.firestore {
         && request.resource.data.activeTeacherUid == resource.data.activeTeacherUid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'phone', 'pendingTeacherName', 'pendingTeacherPhone',
-          'transferRequestedAt', 'updatedAt'
+          'pendingTeacherEmail', 'transferRequestedAt', 'updatedAt'
         ])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'pendingTeacherName', 'pendingTeacherPhone'
         ]) || hasValidPendingTeacherNomination(request.resource.data));
 
       // Acceptance must atomically update the mosque and create the new teacher's profile.
-      allow update: if hasVerifiedPhone()
-        && resource.data.pendingTeacherPhone == request.auth.token.phone_number
+      allow update: if hasVerifiedGoogle()
+        && resource.data.pendingTeacherEmail == request.auth.token.email
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.activeTeacherUid == request.auth.uid
         && request.resource.data.pendingTeacherPhone == null
+        && request.resource.data.pendingTeacherEmail == null
         && request.resource.data.pendingTeacherName == null
         && request.resource.data.teacherName == resource.data.pendingTeacherName
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'activeTeacherUid', 'pendingTeacherPhone', 'pendingTeacherName', 'teacherName', 'updatedAt'
+          'activeTeacherUid', 'pendingTeacherPhone', 'pendingTeacherEmail',
+          'pendingTeacherName', 'teacherName', 'updatedAt'
         ])
         && profileCreatedForMosqueAfterWrite(mosqueId, request.auth.uid);
 
