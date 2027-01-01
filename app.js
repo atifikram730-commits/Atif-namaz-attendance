@@ -462,6 +462,7 @@ if(window.atifFirebase?.auth){
     if(parentEntryMode){
       setTeacherAppAccess(true);show('accounts');
       $('parentLoginPhone').value=user?.phoneNumber||'';
+      $('parentLogoutButton').hidden=!user?.phoneNumber;
       $('parentQrToken').value=parentEntryToken;
       if(user?.phoneNumber){
         parentSessionActive=true;parentLinkedChildren=[];
@@ -554,6 +555,15 @@ function renderParentChildren(){
     card.append(list);el.append(card)
   })
 }
+$('parentLogoutButton').onclick=async()=>{
+  try{
+    parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();
+    await window.atifFirebase.auth.signOut();
+    $('parentOtpWrap').hidden=true;$('verifyParentOtp').hidden=true;$('activateParentSession').hidden=true;
+    $('parentQrPanel').hidden=true;$('parentLogoutButton').hidden=true;
+    parentStatus('لاگ آؤٹ ہو گیا۔ دوبارہ داخل ہونے کے لیے OTP تصدیق کریں۔');
+  }catch(error){console.error('Parent logout:',error);parentStatus('لاگ آؤٹ نہیں ہو سکا؛ دوبارہ کوشش کریں۔')}
+};
 $('parentLoginDemo').disabled=false;
 $('parentLoginDemo').onclick=async()=>{
   const phone=normalizeIndianPhone($('parentLoginPhone').value);
