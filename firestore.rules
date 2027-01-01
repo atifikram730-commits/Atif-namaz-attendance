@@ -219,7 +219,7 @@ service cloud.firestore {
           'pendingTeacherEmail', 'transferRequestedAt', 'updatedAt'
         ])
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'pendingTeacherName', 'pendingTeacherPhone'
+          'pendingTeacherName', 'pendingTeacherPhone', 'pendingTeacherEmail'
         ]) || hasValidPendingTeacherNomination(request.resource.data));
 
       // Acceptance must atomically update the mosque and create the new teacher's profile.
