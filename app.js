@@ -159,6 +159,10 @@ function mountTeacherLogin(){
     [loginButton,resumeButton,status].forEach(element=>{if(element)loginPanel.append(element)});
     host.append(loginPanel);
   }
+  // First-time mosque registration belongs on the teacher login page, not inside
+  // the protected dashboard (which is intentionally hidden until mapping succeeds).
+  const createPanel=$('createMosquePanel');
+  if(host&&createPanel&&!host.contains(createPanel))host.append(createPanel);
   setTeacherAppAccess(false);
 }
 function mountTeacherProfile(){
@@ -545,6 +549,9 @@ if(window.atifFirebase?.auth){
     $('resumeTeacherSession').hidden=true;$('signOutAccount').hidden=true;
     parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;$('parentDashboardPage').hidden=true;
     if(user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com')){
+      // Keep the verified teacher inside the teacher flow while UID-to-mosque
+      // mapping is resolved; never send a signed-in teacher back to the chooser.
+      showEntryRoute('teacher');
       $('resumeTeacherSession').hidden=true;
       updateTeacherAccount(user,'مسجد کی اجازت کی تصدیق ہو رہی ہے…');
       teacherAuthStatus('Google لاگ اِن کامیاب۔ مسجد کی اجازت کی تصدیق ہو رہی ہے…');
