@@ -347,6 +347,27 @@ test("parents cannot review their own notice; active teacher can confirm or reje
   }));
 });
 // Transfer tests cover exact Google-email matching, atomic profile creation, and old-teacher revocation.
+test("teacher nomination rejects an email-only update without the complete validated nomination", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  const mosqueRef = doc(teacherDb, "mosques", "mosque-1");
+
+  await assertFails(updateDoc(mosqueRef, {
+    pendingTeacherEmail: "not-an-email"
+  }));
+  await assertFails(updateDoc(mosqueRef, {
+    pendingTeacherEmail: "new.teacher@example.com"
+  }));
+  await assertSucceeds(updateDoc(mosqueRef, {
+    pendingTeacherPhone: null,
+    pendingTeacherEmail: "new.teacher@example.com",
+    pendingTeacherName: "New Teacher",
+    transferRequestedAt: serverTimestamp()
+  }));
+});
+
 test("teacher transfer is accepted only by the nominated verified Google account and revokes the old teacher", async () => {
   await seedMosqueAndChild();
   const oldTeacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
