@@ -147,6 +147,7 @@ function updateTeacherAccount(user,status){
   if(!bar)return;
   const isGoogle=!!user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com');
   bar.hidden=!isGoogle;
+  const logout=$('signOutAccount');if(logout)logout.hidden=!isGoogle;
   $('teacherAccountName').textContent=user?.displayName||'استاد';
   $('teacherAccountEmail').textContent=user?.email||'Google اکاؤنٹ';
   $('teacherAccountStatus').textContent=status||'Google اکاؤنٹ لاگ اِن ہے';
@@ -463,8 +464,8 @@ if(window.atifFirebase?.auth){
     const user=result.user;
     const linkedGoogle=user.providerData?.some(provider=>provider.providerId==='google.com');
     if(linkedGoogle){
-      teacherAuthStatus('Google اکاؤنٹ کامیابی سے منسلک/لاگ اِن ہو گیا۔ استاد کا محفوظ اکاؤنٹ کھولنے کے لیے بٹن دبائیں۔');
-      $('resumeTeacherSession').hidden=false;
+      updateTeacherAccount(user,'Google لاگ اِن کامیاب — مسجد کی اجازت چیک ہو رہی ہے…');
+      teacherAuthStatus('Google لاگ اِن کامیاب۔ مسجد کی اجازت کی تصدیق ہو رہی ہے…');
     }
   }).catch(error=>{
     console.error('Firebase redirect result:',error);
