@@ -346,55 +346,73 @@ test("parents cannot review their own notice; active teacher can confirm or reje
     status: "rejected", reviewedAt: serverTimestamp()
   }));
 });
-test("teacher transfer preserves mosque record and removes old teacher edit access", async () => {
+test("teacher transfer is accepted only by the nominated verified Google account and revokes the old teacher", async () => {
   await seedMosqueAndChild();
   const oldTeacherDb = env.authenticatedContext("teacher-old", { phone_number: "+919876543212" }).firestore();
   const mosqueRef = doc(oldTeacherDb, "mosques", "mosque-1");
 
   await assertSucceeds(updateDoc(mosqueRef, {
-    pendingTeacherPhone: "+919876543211",
+    pendingTeacherPhone: null,
+    pendingTeacherEmail: "new.teacher@example.com",
     pendingTeacherName: "New Teacher",
     transferRequestedAt: serverTimestamp()
   }));
   const beforeAcceptance = await getDoc(mosqueRef);
   assert.equal(beforeAcceptance.data().teacherName, "Old Teacher");
-  await assertFails(updateDoc(mosqueRef, {
-    pendingTeacherPhone: "invalid-number",
-    pendingTeacherName: "Another Teacher"
-  }));
-  await assertFails(updateDoc(mosqueRef, {
-    pendingTeacherPhone: "+919876543211",
-    pendingTeacherName: ""
-  }));
 
-  const newTeacherDb = env.authenticatedContext("teacher-new", { phone_number: "+919876543211" }).firestore();
-  const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
-  const mismatchedBatch = writeBatch(newTeacherDb);
-  mismatchedBatch.update(newTeacherMosqueRef, {
-    activeTeacherUid: "teacher-new", pendingTeacherPhone: null,
-    pendingTeacherName: null, teacherName: "Different Name", updatedAt: serverTimestamp()
+  const wrongGoogleDb = env.authenticatedContext("teacher-wrong", {
+    email: "someone.else@example.com",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const wrongBatch = writeBatch(wrongGoogleDb);
+  wrongBatch.update(doc(wrongGoogleDb, "mosques", "mosque-1"), {
+    activeTeacherUid: "teacher-wrong", pendingTeacherPhone: null,
+    pendingTeacherEmail: null, pendingTeacherName: null,
+    teacherName: "New Teacher", updatedAt: serverTimestamp()
   });
-  mismatchedBatch.set(doc(newTeacherDb, "teacherProfiles", "teacher-new"), {
+  wrongBatch.set(doc(wrongGoogleDb, "teacherProfiles", "teacher-wrong"), {
+    mosqueId: "mosque-1", authProvider: "google.com", createdAt: serverTimestamp()
+  });
+  await assertFails(wrongBatch.commit());
+
+  // A phone-authenticated account cannot accept a Google-only transfer.
+  const phoneDb = env.authenticatedContext("teacher-phone", {
+    phone_number: "+919876543211"
+  }).firestore();
+  const phoneBatch = writeBatch(phoneDb);
+  phoneBatch.update(doc(phoneDb, "mosques", "mosque-1"), {
+    activeTeacherUid: "teacher-phone", pendingTeacherPhone: null,
+    pendingTeacherEmail: null, pendingTeacherName: null,
+    teacherName: "New Teacher", updatedAt: serverTimestamp()
+  });
+  phoneBatch.set(doc(phoneDb, "teacherProfiles", "teacher-phone"), {
     mosqueId: "mosque-1", phoneNumber: "+919876543211", createdAt: serverTimestamp()
   });
-  await assertFails(mismatchedBatch.commit());
+  await assertFails(phoneBatch.commit());
 
+  const newTeacherDb = env.authenticatedContext("teacher-new", {
+    email: "new.teacher@example.com",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
+  const newTeacherMosqueRef = doc(newTeacherDb, "mosques", "mosque-1");
   const transferBatch = writeBatch(newTeacherDb);
   transferBatch.update(newTeacherMosqueRef, {
     activeTeacherUid: "teacher-new",
     pendingTeacherPhone: null,
+    pendingTeacherEmail: null,
     pendingTeacherName: null,
     teacherName: "New Teacher",
     updatedAt: serverTimestamp()
   });
   transferBatch.set(doc(newTeacherDb, "teacherProfiles", "teacher-new"), {
     mosqueId: "mosque-1",
-    phoneNumber: "+919876543211",
+    authProvider: "google.com",
     createdAt: serverTimestamp()
   });
   await assertSucceeds(transferBatch.commit());
   await assertSucceeds(getDoc(doc(newTeacherDb, "teacherProfiles", "teacher-new")));
-  // The old teacher may still read their own private lookup profile, but it grants no mosque access.
   await assertSucceeds(getDoc(doc(oldTeacherDb, "teacherProfiles", "teacher-old")));
   await assertFails(getDoc(mosqueRef));
   await assertFails(getDoc(doc(oldTeacherDb, "mosques", "mosque-1", "children", "child-1")));
@@ -404,10 +422,8 @@ test("teacher transfer preserves mosque record and removes old teacher edit acce
   const newAttendanceRef = doc(newTeacherDb, "mosques", "mosque-1", "attendance", "att-1");
   await assertSucceeds(getDoc(newAttendanceRef));
   await assertSucceeds(updateDoc(newAttendanceRef, { status: "غیر حاضر", updatedAt: serverTimestamp() }));
-
   await assertFails(updateDoc(mosqueRef, { name: "Changed by old teacher" }));
   await assertSucceeds(updateDoc(newTeacherMosqueRef, { name: "Updated by new teacher" }));
-
   const child = await getDoc(doc(newTeacherDb, "mosques", "mosque-1", "children", "child-1"));
   assert.equal(child.exists(), true);
   assert.equal(child.data().name, "Test Child");
