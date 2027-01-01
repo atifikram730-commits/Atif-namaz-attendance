@@ -19,7 +19,10 @@ service cloud.firestore {
     }
 
     function hasVerifiedTeacherIdentity() {
-      return hasVerifiedPhone() || hasVerifiedGoogle();
+      // New mosque ownership must begin with the verified Google teacher flow.
+      // Phone-authenticated legacy teachers may retain existing access and link Google,
+      // but cannot create a new mosque using the retired teacher-OTP path.
+      return hasVerifiedGoogle();
     }
 
     function mosquePath(mosqueId) {

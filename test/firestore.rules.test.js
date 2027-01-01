@@ -111,8 +111,11 @@ test("unauthenticated users cannot read mosque data", async () => {
   }));
 });
 
-test("first signed-in teacher can create a mosque and its child records", async () => {
-  const db = env.authenticatedContext("teacher-first", { phone_number: "+919876543210" }).firestore();
+test("verified Google teacher can create a mosque and its child records", async () => {
+  const db = env.authenticatedContext("teacher-first", {
+    email: "first.teacher@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "new-mosque"), {
     name: "My Mosque",
@@ -128,7 +131,7 @@ test("first signed-in teacher can create a mosque and its child records", async 
   });
   batch.set(doc(db, "teacherProfiles", "teacher-first"), {
     mosqueId: "new-mosque",
-    phoneNumber: "+919876543210",
+    authProvider: "google.com",
     createdAt: serverTimestamp()
   });
   await assertSucceeds(batch.commit());
@@ -154,6 +157,27 @@ test("first signed-in teacher can create a mosque and its child records", async 
   }));
 });
 
+
+
+test("phone-only teacher identity cannot create a new mosque or teacher profile", async () => {
+  const db = env.authenticatedContext("phone-only-teacher", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", "phone-only-mosque"), {
+    name: "Phone Only Mosque", phone: "", ownerUid: "phone-only-teacher",
+    activeTeacherUid: "phone-only-teacher", pendingTeacherPhone: null,
+    teacherName: "", createdAt: serverTimestamp()
+  });
+  batch.set(doc(db, "mosques", "phone-only-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
+  batch.set(doc(db, "teacherProfiles", "phone-only-teacher"), {
+    mosqueId: "phone-only-mosque", phoneNumber: "+919876543210",
+    createdAt: serverTimestamp()
+  });
+  await assertFails(batch.commit());
+});
 
 test("Firestore enforces the 50 active-child limit and rejects counter-only changes", async () => {
   await seedMosqueAndChild();
@@ -273,8 +297,7 @@ test("linked parent can submit a pending message for their child", async () => {
     childId: "child-1", type: "گھر میں نماز ادا کی", text: "Wrong status",
     date: "23/12/2026", attendanceDate: "2026-12-23", prayer: "فجر",
     phoneNumber: "+919876543210", status: "confirmed", createdAt: serverTimestamp()
-  }));
-  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
+  }));  await assertFails(addDoc(collection(parentDb, "mosques", "mosque-1", "messages"), {
     childId: "child-1", type: "گھر میں نماز ادا کی", text: "Bad date",
     date: "23/12/2026", attendanceDate: "2026-12", prayer: "فجر",
     phoneNumber: "+919876543210", status: "pending", createdAt: serverTimestamp()
@@ -523,8 +546,12 @@ test("teacher can correct a child's name while preserving attendance and parent 
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
 });
 
-test("active teacher can create and read mosque child and attendance records", async () => {
-  const db = env.authenticatedContext("teacher-cloud", { phone_number: "+919876543210" }).firestore();
+test("active Google teacher can create and read mosque child and attendance records", async () => {
+  const db = env.authenticatedContext("teacher-cloud", {
+    email: "cloud.teacher@example.com",
+    email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "cloud-mosque"), {
     name: "Cloud Mosque", phone: "", ownerUid: "teacher-cloud", activeTeacherUid: "teacher-cloud",
@@ -534,7 +561,7 @@ test("active teacher can create and read mosque child and attendance records", a
     activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
   });
   batch.set(doc(db, "teacherProfiles", "teacher-cloud"), {
-    mosqueId: "cloud-mosque", phoneNumber: "+919876543210", createdAt: serverTimestamp()
+    mosqueId: "cloud-mosque", authProvider: "google.com", createdAt: serverTimestamp()
   });
   await assertSucceeds(batch.commit());
   const childRef = doc(db, "mosques", "cloud-mosque", "children", "child-cloud");
@@ -574,7 +601,6 @@ test("teacher cannot save invalid guardian phone lists", async () => {
     name: "Duplicate Guardians",
     guardianPhones: ["+919876543210", "+919876543210"]
   }));
-
   await assertFails(setDoc(doc(children, "invalid-guardian"), {
     name: "Invalid Guardian",
     guardianPhones: ["12345"]
