@@ -220,7 +220,17 @@ function mountSeparateEntryPaths(){
   $('backToEntryFromTeacher')?.addEventListener('click',()=>showEntryRoute('home'));
   $('backToEntryFromParent')?.addEventListener('click',()=>showEntryRoute('home'));
   $('parentDashboardBack')?.addEventListener('click',async()=>{
-    if(parentSessionActive){stopParentQrCamera();parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();$('parentQrPanel').hidden=true;try{await window.atifFirebase.auth.signOut()}catch(error){console.error('Parent back sign out:',error)}}
+    const user=window.atifFirebase?.auth?.currentUser;
+    if(parentSessionActive||user?.phoneNumber){
+      try{
+        await window.atifFirebase.auth.signOut();
+      }catch(error){
+        console.error('Parent back sign out:',error);
+        parentStatus('لاگ آؤٹ مکمل نہیں ہو سکا۔ والدین کا صفحہ کھلا رہے گا؛ دوبارہ کوشش کریں۔');
+        return;
+      }
+      stopParentQrCamera();parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();$('parentQrPanel').hidden=true;
+    }
     $('parentDashboardPage').hidden=true;showEntryRoute('home');
   });
   $('parentDashboardLogout')?.addEventListener('click',async()=>{
