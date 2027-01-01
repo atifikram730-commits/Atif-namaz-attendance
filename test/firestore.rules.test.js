@@ -111,8 +111,11 @@ test("unauthenticated users cannot read mosque data", async () => {
   }));
 });
 
-test("first signed-in teacher can create a mosque and its child records", async () => {
-  const db = env.authenticatedContext("teacher-first", { phone_number: "+919876543210" }).firestore();
+test("verified Google teacher can create a mosque and its child records", async () => {
+  const db = env.authenticatedContext("teacher-first", {
+    email: "first.teacher@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" }
+  }).firestore();
   const batch = writeBatch(db);
   batch.set(doc(db, "mosques", "new-mosque"), {
     name: "My Mosque",
@@ -128,7 +131,7 @@ test("first signed-in teacher can create a mosque and its child records", async 
   });
   batch.set(doc(db, "teacherProfiles", "teacher-first"), {
     mosqueId: "new-mosque",
-    phoneNumber: "+919876543210",
+    authProvider: "google.com",
     createdAt: serverTimestamp()
   });
   await assertSucceeds(batch.commit());
@@ -154,6 +157,27 @@ test("first signed-in teacher can create a mosque and its child records", async 
   }));
 });
 
+
+
+test("phone-only teacher identity cannot create a new mosque or teacher profile", async () => {
+  const db = env.authenticatedContext("phone-only-teacher", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const batch = writeBatch(db);
+  batch.set(doc(db, "mosques", "phone-only-mosque"), {
+    name: "Phone Only Mosque", phone: "", ownerUid: "phone-only-teacher",
+    activeTeacherUid: "phone-only-teacher", pendingTeacherPhone: null,
+    teacherName: "", createdAt: serverTimestamp()
+  });
+  batch.set(doc(db, "mosques", "phone-only-mosque", "meta", "activeChildren"), {
+    activeCount: 0, lastChildId: "", lastOperation: "init", updatedAt: serverTimestamp()
+  });
+  batch.set(doc(db, "teacherProfiles", "phone-only-teacher"), {
+    mosqueId: "phone-only-mosque", phoneNumber: "+919876543210",
+    createdAt: serverTimestamp()
+  });
+  await assertFails(batch.commit());
+});
 
 test("Firestore enforces the 50 active-child limit and rejects counter-only changes", async () => {
   await seedMosqueAndChild();
