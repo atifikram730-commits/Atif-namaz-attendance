@@ -513,6 +513,7 @@ if(window.atifFirebase?.auth){
       teacherAuthStatus('ابھی لاگ اِن نہیں ہوا۔ Google کے بٹن سے استاد لاگ اِن کریں۔');
       parentStatus('سرپرست اپنا موبائل نمبر درج کرکے OTP حاصل کریں۔');
       setTeacherAppAccess(false);
+      showEntryRoute('home');
     }
   });
 }
