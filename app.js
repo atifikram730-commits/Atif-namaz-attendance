@@ -2,6 +2,8 @@
 const KEY='atif_namaz_v2';
 const prayers=['فجر','ظہر','عصر','مغرب','عشاء'];
 const $=id=>document.getElementById(id);
+const parentEntryToken=new URLSearchParams(location.search).get('parent')||'';
+const parentEntryMode=!!parentEntryToken;
 const today=()=>{const d=new Date();const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
 let db=load();
 $('parentMessageDate').value=today();
@@ -15,11 +17,58 @@ function shortName(name){const parts=name.trim().split(/\s+/).filter(Boolean);re
 function show(view){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id===view));document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.view===view));if(view==='attendance')renderAttendance();if(view==='reports')renderReports();if(view==='messages')renderMessages();if(view==='accounts')renderParentPreview();if(view==='feedback')renderFeedback()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));
 $('studentForm').addEventListener('submit',async e=>{e.preventDefault();if(db.students.filter(s=>!s.archived).length>=50){alert('اس مسجد میں 50 طلبہ کی حد پوری ہو چکی ہے۔');return}const name=$('studentName').value.trim();if(!name)return;const id=globalThis.crypto?.randomUUID?.()||('s'+Date.now()+Math.random().toString(16).slice(2));const nextSerial=db.students.reduce((max,x)=>Math.max(max,Number(x.serial)||0),0)+1;const guardianInputs=[$('parentPhone').value.trim(),$('parentPhone2').value.trim()].filter(Boolean);const guardianPhones=guardianInputs.map(normalizeIndianPhone);if(guardianPhones.some(phone=>!phone)){alert('سرپرست کا موبائل نمبر درست نہیں۔ 10 ہندسوں کا بھارتی نمبر یا +91 کے ساتھ درج کریں۔');return}if(new Set(guardianPhones).size!==guardianPhones.length){alert('دونوں سرپرست نمبروں کو الگ درج کریں۔');return}const student={id,name,short:shortName(name),father:$('fatherName').value.trim(),phone:guardianPhones[0]||'',guardianPhones,serial:serial(nextSerial),created:today()};if(activeMosqueId){if(!cloudReady){alert('آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔ براہِ کرم چند لمحے انتظار کریں۔');return}try{const firestore=window.atifFirebase.firestore,base=firestore.collection('mosques').doc(activeMosqueId),childRef=base.collection('children').doc(id),capacityRef=base.collection('meta').doc('activeChildren');await firestore.runTransaction(async transaction=>{const capacity=await transaction.get(capacityRef);if(!capacity.exists)throw new Error('CAPACITY_SETUP_REQUIRED');const activeCount=Number(capacity.data().activeCount);if(!Number.isInteger(activeCount)||activeCount<0||activeCount>=50)throw new Error('CAPACITY_LIMIT');transaction.set(childRef,{name,father:student.father,contactPhone:student.phone,serial:student.serial,created:student.created,guardianPhones:student.guardianPhones});transaction.update(capacityRef,{activeCount:activeCount+1,lastChildId:id,lastOperation:'add',updatedAt:firebase.firestore.FieldValue.serverTimestamp()})})}catch(error){console.error('Save child:',error);alert(error.message==='CAPACITY_LIMIT'?'اس مسجد میں 50 فعال طلبہ کی حد پوری ہو چکی ہے۔':error.message==='CAPACITY_SETUP_REQUIRED'?'اس مسجد کی محفوظ طلبہ گنتی ابھی تیار ہونا باقی ہے۔ ریکارڈ محفوظ نہیں کیا گیا۔':'طالب علم آن لائن محفوظ نہیں ہو سکا۔ دوبارہ کوشش کریں۔');return}}db.students.push(student);e.target.reset();save();openQr(student.id)});
-function openQr(id){const s=db.students.find(x=>x.id===id);if(!s)return;$('qrStudentName').textContent=s.short||s.name;$('qrSerial').textContent='سیریل نمبر: '+s.serial;$('qrMosque').textContent=db.mosque||'مسجد کا نام درج نہیں';$('qrCanvas').innerHTML='';const token=activeMosqueId?'ATIF-CHILD:'+activeMosqueId+':'+s.id:'ATIF-DEMO:'+s.id;if(window.QRCode){new QRCode($('qrCanvas'),{text:token,width:164,height:164,colorDark:'#102b46',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}else{$('qrCanvas').textContent='QR لائبریری لوڈ نہیں ہوئی؛ انٹرنیٹ چیک کریں۔'}$('qrDialog').showModal()}
+let currentQrStudentId=null;
+function openQr(id){
+  const s=db.students.find(x=>x.id===id);if(!s)return;currentQrStudentId=id;
+  $('qrStudentName').textContent=s.short||s.name;$('qrSerial').textContent='سیریل نمبر: '+s.serial;$('qrMosque').textContent=db.mosque||'مسجد کا نام درج کریں';
+  $('qrCanvas').innerHTML='';const token=activeMosqueId?'ATIF-CHILD:'+activeMosqueId+':'+s.id:'ATIF-DEMO:'+s.id;
+  $('parentShareLink').value='';$('copyParentLink').disabled=true;$('makeParentLink').disabled=!activeMosqueId;
+  $('parentShareStatus').textContent=activeMosqueId?'لنک بنانے کے لیے بٹن دبائیں۔ والدین کا OTP اور بچے کے ریکارڈ میں درج نمبر لازمی ہوگا۔':'آن لائن مسجد لاگ اِن کے بعد والدین کا لنک بن سکتا ہے۔';
+  if(window.QRCode){new QRCode($('qrCanvas'),{text:token,width:164,height:164,colorDark:'#102b46',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}else{$('qrCanvas').textContent='QR لائبریری لوڈ نہیں ہوئی؛ انٹرنیٹ چیک کریں۔'}
+  $('qrDialog').showModal()
+}
 $('closeQr').onclick=()=>$('qrDialog').close();$('printQr').onclick=()=>window.print();
+$('makeParentLink').onclick=()=>{
+  if(!activeMosqueId){$('parentShareStatus').textContent='آن لائن مسجد لاگ اِن کے بغیر والدین کا لنک نہیں بن سکتا۔';return}
+  const student=db.students.find(x=>x.id===currentQrStudentId);
+  if(!student){$('parentShareStatus').textContent='بچے کا QR دوبارہ کھولیں۔';return}
+  const link=new URL(location.href);link.search='';link.hash='';link.searchParams.set('parent','ATIF-CHILD:'+activeMosqueId+':'+student.id);
+  $('parentShareLink').value=link.href;$('copyParentLink').disabled=false;
+  $('parentShareStatus').textContent='لنک تیار ہے۔ والدین اسے کھول کر اپنے رجسٹرڈ نمبر پر OTP تصدیق کریں گے۔';
+};
+$('copyParentLink').onclick=async()=>{
+  const value=$('parentShareLink').value;if(!value)return;
+  try{await navigator.clipboard.writeText(value);$('parentShareStatus').textContent='لنک کاپی ہو گیا؛ اسے والدین کو ذاتی طور پر بھیجیں۔'}
+  catch{$('parentShareLink').focus();$('parentShareLink').select();$('parentShareStatus').textContent='لنک منتخب ہے؛ موبائل کے Copy اختیار سے کاپی کریں۔'}
+};
 function render(){ $('mosqueHeader').textContent=db.mosque||'مسجد کا نام درج کریں';$('mosqueName').value=db.mosque||'';$('mosquePhone').value=db.mosquePhone||'';$('teacherName').value=db.teacherName||'';renderTeacherPhoto();const activeCount=db.students.filter(s=>!s.archived).length;$('totalStudents').textContent=activeCount;$('studentCount').textContent=activeCount+' / 50 فعال';renderStudents();renderAttendance();renderReports();const entries=Object.entries(db.attendance).filter(([k])=>k.startsWith(today()+'|'));let p=0,a=0;entries.forEach(([,v])=>Object.values(v).forEach(x=>x==='حاضر'?p++:x==='غیر حاضر'?a++:null));$('presentToday').textContent=p;$('absentToday').textContent=a}
-function renderStudents(){const el=$('studentList');el.innerHTML='';const active=db.students.filter(s=>!s.archived),archived=db.students.filter(s=>s.archived);if(!active.length&&!archived.length){el.innerHTML='<div class="panel muted">ابھی کوئی طالب علم درج نہیں۔</div>';return}const addRow=(s,isArchived)=>{const d=document.createElement('div');d.className='student-item';d.innerHTML=`<div class="student-meta"><strong>${esc(s.name)}</strong><small>سیریل نمبر: ${esc(s.serial)}${isArchived?' — غیر فعال':''}</small></div><button class="secondary mini" data-edit="${esc(s.id)}" type="button">نام درست کریں</button>${isArchived?'':'<button class="mini" data-qr="'+esc(s.id)+'">QR دکھائیں</button>'}<button class="${isArchived?'secondary':'danger'} mini-delete" data-${isArchived?'restore':'archive'}="${esc(s.id)}" type="button">${isArchived?'دوبارہ فعال کریں':'آرکائیو کریں'}</button>`;el.append(d)};if(active.length){const h=document.createElement('h3');h.textContent='فعال طلبہ';el.append(h);active.forEach(s=>addRow(s,false))}if(archived.length){const h=document.createElement('h3');h.textContent='غیر فعال طلبہ — پرانا ریکارڈ محفوظ';el.append(h);archived.forEach(s=>addRow(s,true))}el.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editStudentName(b.dataset.edit));el.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>openQr(b.dataset.qr));el.querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>setStudentArchived(b.dataset.archive,true));el.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>setStudentArchived(b.dataset.restore,false))}
+function renderStudents(){const el=$('studentList');el.innerHTML='';const active=db.students.filter(s=>!s.archived),archived=db.students.filter(s=>s.archived);if(!active.length&&!archived.length){el.innerHTML='<div class="panel muted">ابھی کوئی طالب علم درج نہیں۔</div>';return}const addRow=(s,isArchived)=>{const d=document.createElement('div');d.className='student-item';d.innerHTML=`<div class="student-meta"><strong>${esc(s.name)}</strong><small>سیریل نمبر: ${esc(s.serial)}${isArchived?' — غیر فعال':''}</small></div><button class="secondary mini" data-edit="${esc(s.id)}" type="button">نام درست کریں</button>${isArchived?'':'<button class="secondary mini" data-guardians="'+esc(s.id)+'" type="button">سرپرست نمبر</button><button class="mini" data-qr="'+esc(s.id)+'">QR دکھائیں</button>'}<button class="${isArchived?'secondary':'danger'} mini-delete" data-${isArchived?'restore':'archive'}="${esc(s.id)}" type="button">${isArchived?'دوبارہ فعال کریں':'آرکائیو کریں'}</button>`;el.append(d)};if(active.length){const h=document.createElement('h3');h.textContent='فعال طلبہ';el.append(h);active.forEach(s=>addRow(s,false))}if(archived.length){const h=document.createElement('h3');h.textContent='غیر فعال طلبہ — پرانا ریکارڈ محفوظ';el.append(h);archived.forEach(s=>addRow(s,true))}el.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editStudentName(b.dataset.edit));el.querySelectorAll('[data-guardians]').forEach(b=>b.onclick=()=>editGuardianPhones(b.dataset.guardians));el.querySelectorAll('[data-qr]').forEach(b=>b.onclick=()=>openQr(b.dataset.qr));el.querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>setStudentArchived(b.dataset.archive,true));el.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>setStudentArchived(b.dataset.restore,false))}
 async function editStudentName(id){const s=db.students.find(x=>x.id===id);if(!s)return;const entered=prompt('طالب علم کا درست نام درج کریں:',s.name);if(entered===null)return;const name=entered.trim();if(!name){alert('نام خالی نہیں ہو سکتا۔');return}if(name.length>80){alert('نام 80 حروف سے زیادہ نہیں ہو سکتا۔');return}if(name===s.name)return;if(activeMosqueId){if(!cloudReady){alert('آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔');return}try{await window.atifFirebase.firestore.collection('mosques').doc(activeMosqueId).collection('children').doc(id).update({name})}catch(error){console.error('Edit child name:',error);alert('نام Firebase میں محفوظ نہیں ہو سکا؛ پرانا نام برقرار ہے۔');return}}s.name=name;s.short=shortName(name);save();alert('طالب علم کا نام درست کر دیا گیا۔ پرانی حاضری اور QR شناخت برقرار ہے۔')}
+async function editGuardianPhones(id){
+  const s=db.students.find(x=>x.id===id);if(!s||!activeMosqueId)return;
+  if(!cloudReady){alert('آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔');return}
+  const current=(s.guardianPhones||[s.phone].filter(Boolean)).join(', ');
+  const entered=prompt('زیادہ سے زیادہ دو مجاز سرپرست نمبر درج کریں۔ پرانا نمبر ہٹانے سے اس کی رسائی فوراً بند ہو جائے گی۔ نمبر comma سے الگ کریں:',current);
+  if(entered===null)return;
+  const raw=entered.split(',').map(x=>x.trim()).filter(Boolean);
+  if(raw.length>2){alert('زیادہ سے زیادہ دو سرپرست نمبر درج کیے جا سکتے ہیں۔');return}
+  const guardianPhones=raw.map(normalizeIndianPhone);
+  if(guardianPhones.some(x=>!x)||new Set(guardianPhones).size!==guardianPhones.length){alert('نمبر درست اور ایک دوسرے سے مختلف درج کریں۔ بھارتی نمبر 10 ہندسوں میں یا +91 کے ساتھ لکھیں۔');return}
+  if(!confirm('کیا آپ سرپرستوں کی فہرست تبدیل کرنا چاہتے ہیں؟ فہرست سے ہٹایا گیا نمبر بچے کا ریکارڈ مزید نہیں دیکھ سکے گا۔'))return;
+  try{
+    await window.atifFirebase.firestore.collection('mosques').doc(activeMosqueId).collection('children').doc(id).update({
+      guardianPhones,
+      contactPhone:guardianPhones[0]||''
+    });
+  }catch(error){
+    console.error('Update guardian access:',error);
+    alert('سرپرستوں کی اجازت Firebase میں تبدیل نہیں ہو سکی؛ پرانی اجازت برقرار ہے۔');
+    return;
+  }
+  s.guardianPhones=guardianPhones;s.phone=guardianPhones[0]||'';
+  save();
+  alert('سرپرستوں کی اجازت اپ ڈیٹ ہو گئی۔ فہرست سے ہٹائے گئے نمبر کی نئی درخواستیں اب Firestore سے مسترد ہوں گی۔');
+}
 async function setStudentArchived(id,archived){const s=db.students.find(x=>x.id===id);if(!s||!!s.archived===archived)return;const action=archived?'غیر فعال':'دوبارہ فعال';if(!confirm('کیا آپ '+s.name+' کو '+action+' کرنا چاہتے ہیں؟ پرانی حاضری اور پیغامات محفوظ رہیں گے۔'))return;if(!archived&&db.students.filter(x=>!x.archived).length>=50){alert('اس مسجد میں 50 فعال طلبہ کی حد پوری ہے۔ پہلے کسی فعال طالب علم کو آرکائیو کریں۔');return}if(activeMosqueId){if(!cloudReady){alert('آن لائن ریکارڈ ابھی لوڈ ہو رہا ہے۔');return}try{const firestore=window.atifFirebase.firestore,base=firestore.collection('mosques').doc(activeMosqueId),childRef=base.collection('children').doc(id),capacityRef=base.collection('meta').doc('activeChildren');await firestore.runTransaction(async transaction=>{const capacity=await transaction.get(capacityRef);if(!capacity.exists)throw new Error('CAPACITY_SETUP_REQUIRED');const activeCount=Number(capacity.data().activeCount);if(!Number.isInteger(activeCount)||activeCount<0||activeCount>50)throw new Error('CAPACITY_SETUP_REQUIRED');if(!archived&&activeCount>=50)throw new Error('CAPACITY_LIMIT');transaction.update(childRef,{archived});transaction.update(capacityRef,{activeCount:activeCount+(archived?-1:1),lastChildId:id,lastOperation:archived?'archive':'restore',updatedAt:firebase.firestore.FieldValue.serverTimestamp()})})}catch(error){console.error('Archive child:',error);alert(error.message==='CAPACITY_LIMIT'?'اس مسجد میں 50 فعال طلبہ کی حد پوری ہے۔ پہلے کسی طالب علم کو غیر فعال کریں۔':error.message==='CAPACITY_SETUP_REQUIRED'?'اس مسجد کی محفوظ طلبہ گنتی ابھی تیار ہونا باقی ہے۔ ریکارڈ تبدیل نہیں کیا گیا۔':'تبدیلی Firebase میں محفوظ نہیں ہو سکی؛ کوئی مقامی تبدیلی نہیں کی گئی۔');return}}s.archived=archived;save();alert(archived?'طالب علم غیر فعال ہو گیا؛ اس کی حاضری اور پیغامات محفوظ ہیں۔':'طالب علم دوبارہ فعال ہو گیا۔ پرانا ریکارڈ برقرار ہے۔')}
 function keyFor(){return $('attendanceDate').value+'|'+$('prayerSelect').value}
 function renderAttendance(){if(!$('attendanceDate').value)$('attendanceDate').value=today();const key=keyFor(),values=db.attendance[key]||{};const el=$('attendanceList');el.innerHTML='';const activeStudents=db.students.filter(s=>!s.archived);if(!activeStudents.length){el.innerHTML='<div class="panel muted">کوئی فعال طالب علم موجود نہیں۔</div>';return}const q=($('attendanceSearch')?.value||'').trim().toLocaleLowerCase();activeStudents.forEach(s=>{const row=document.createElement('div');row.className='attendance-item'+(values[s.id]==='حاضر'?' scanned':'');row.innerHTML=`<strong>${esc(s.name)}</strong><label><input type="checkbox" data-student="${esc(s.id)}" ${values[s.id]==='حاضر'?'checked':''}> حاضر</label>`;row.hidden=!!q&&!s.name.toLocaleLowerCase().includes(q);el.append(row)})}
@@ -130,8 +179,11 @@ function renderParentPreview(){const el=$('parentChildrenPreview');el.innerHTML=
 // استاد کا بنیادی لاگ اِن Google Sign-In ہے؛ والدین کا فون OTP الگ برقرار ہے۔
 function setTeacherAppAccess(allowed){
   const gate=$('teacherLoginGate'),shell=$('appShell');
-  if(gate)gate.hidden=!!allowed;
-  if(shell)shell.hidden=!allowed;
+  if(parentEntryMode){
+    if(gate)gate.hidden=true;if(shell)shell.hidden=false;
+    document.body.classList.add('parent-entry');return;
+  }
+  if(gate)gate.hidden=!!allowed;if(shell)shell.hidden=!allowed;
   document.body.classList.toggle('teacher-app-locked',!allowed);
 }
 function mountTeacherLogin(){
@@ -432,6 +484,27 @@ $('signOutAccount').onclick=async()=>{
 if(window.atifFirebase?.auth){
   window.atifFirebase.auth.onAuthStateChanged(user=>{
     authSessionGeneration++;
+    if(parentEntryMode){
+      setTeacherAppAccess(true);show('accounts');
+      $('parentLoginPhone').value=user?.phoneNumber||'';
+      $('parentLogoutButton').hidden=!user?.phoneNumber;
+      $('parentQrToken').value=parentEntryToken;
+      if(user?.phoneNumber){
+        parentSessionActive=true;parentLinkedChildren=[];
+        parentStatus('پہلے سے تصدیق شدہ والدین کا سیشن مل گیا؛ بچے کا ریکارڈ چیک ہو رہا ہے…');
+        restoreParentLinks(user.phoneNumber).then(()=>{
+          if(!isCurrentParentSession(user.phoneNumber))return;
+          renderParentChildren();$('parentQrPanel').hidden=false;
+          const parts=parentEntryToken.split(':');
+          if(parts.length===3&&parts[0]==='ATIF-CHILD'&&!parentLinkedChildren.some(x=>x.mosqueId===parts[1]&&x.childId===parts[2]))$('addParentQr').click();
+          parentStatus('والدین کا محفوظ سیشن فعال ہے۔ صرف تصدیق شدہ بچوں کی معلومات دستیاب ہیں۔');
+        }).catch(error=>{console.warn('Parent session restore:',error);parentStatus('ریکارڈ لوڈ نہیں ہو سکا؛ انٹرنیٹ چیک کریں۔')});
+      }else{
+        parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();$('parentQrPanel').hidden=true;
+        parentStatus('والدین کا محفوظ لاگ اِن۔ پہلے اپنے رجسٹرڈ موبائل نمبر پر OTP حاصل کریں۔');
+      }
+      return;
+    }
     stopMosqueRecordSync();
     activeMosqueId=null;
     setTeacherAppAccess(false);
@@ -507,6 +580,15 @@ function renderParentChildren(){
     card.append(list);el.append(card)
   })
 }
+$('parentLogoutButton').onclick=async()=>{
+  try{
+    parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();
+    await window.atifFirebase.auth.signOut();
+    $('parentOtpWrap').hidden=true;$('verifyParentOtp').hidden=true;$('activateParentSession').hidden=true;
+    $('parentQrPanel').hidden=true;$('parentLogoutButton').hidden=true;
+    parentStatus('لاگ آؤٹ ہو گیا۔ دوبارہ داخل ہونے کے لیے OTP تصدیق کریں۔');
+  }catch(error){console.error('Parent logout:',error);parentStatus('لاگ آؤٹ نہیں ہو سکا؛ دوبارہ کوشش کریں۔')}
+};
 $('parentLoginDemo').disabled=false;
 $('parentLoginDemo').onclick=async()=>{
   const phone=normalizeIndianPhone($('parentLoginPhone').value);
@@ -594,7 +676,13 @@ $('activateParentSession').onclick=async()=>{
   await restoreParentLinks(user.phoneNumber);
   if(!isCurrentParentSession(user.phoneNumber))return;
   renderParentChildren();
-  parentStatus('والدین کا محدود سیشن فعال ہے۔ محفوظ شدہ بچے دوبارہ لوڈ ہوگئے؛ مزید بچوں کے QR بھی شامل کر سکتے ہیں۔')
+  if(parentEntryMode){
+    const parts=parentEntryToken.split(':');
+    if(parts.length===3&&parts[0]==='ATIF-CHILD'&&!parentLinkedChildren.some(x=>x.mosqueId===parts[1]&&x.childId===parts[2])){
+      $('parentQrToken').value=parentEntryToken;$('addParentQr').click();
+    }
+  }
+  parentStatus('والدین کا محدود سیشن فعال ہے۔ صرف تصدیق شدہ بچوں کی معلومات دستیاب ہیں۔')
 };
 $('addParentQr').onclick=async()=>{
   if(!parentSessionActive){parentStatus('پہلے والدین کا OTP تصدیق کرکے محدود سیشن فعال کریں۔');return}

@@ -485,6 +485,31 @@ test("teacher can correct a child's name while preserving attendance and parent 
   await assertSucceeds(getDoc(doc(parentDb, "mosques", "mosque-1", "attendance", "att-1")));
 });
 
+test("teacher can revoke an old guardian phone and authorize the replacement", async () => {
+  await seedMosqueAndChild();
+  const teacherDb = env.authenticatedContext("teacher-old", {
+    phone_number: "+919876543212"
+  }).firestore();
+  const childRef = doc(teacherDb, "mosques", "mosque-1", "children", "child-1");
+
+  await assertSucceeds(updateDoc(childRef, {
+    guardianPhones: ["+919876543211"],
+    contactPhone: "+919876543211"
+  }));
+
+  const oldParentDb = env.authenticatedContext("old-parent", {
+    phone_number: "+919876543210"
+  }).firestore();
+  const newParentDb = env.authenticatedContext("new-parent", {
+    phone_number: "+919876543211"
+  }).firestore();
+
+  await assertFails(getDoc(doc(oldParentDb, "mosques", "mosque-1", "children", "child-1")));
+  await assertFails(getDoc(doc(oldParentDb, "mosques", "mosque-1", "attendance", "att-1")));
+  await assertSucceeds(getDoc(doc(newParentDb, "mosques", "mosque-1", "children", "child-1")));
+  await assertSucceeds(getDoc(doc(newParentDb, "mosques", "mosque-1", "attendance", "att-1")));
+});
+
 test("active teacher can create and read mosque child and attendance records", async () => {
   const db = env.authenticatedContext("teacher-cloud", { phone_number: "+919876543210" }).firestore();
   const batch = writeBatch(db);
