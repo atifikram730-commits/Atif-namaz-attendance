@@ -235,10 +235,17 @@ function mountSeparateEntryPaths(){
   });
   $('parentDashboardLogout')?.addEventListener('click',async()=>{
     if(!window.atifFirebase?.auth?.currentUser?.phoneNumber)return;
+    try{
+      await window.atifFirebase.auth.signOut();
+    }catch(error){
+      console.error('Parent sign out:',error);
+      parentStatus('لاگ آؤٹ مکمل نہیں ہو سکا۔ والدین کا صفحہ کھلا رہے گا؛ دوبارہ کوشش کریں۔');
+      return;
+    }
     stopParentQrCamera();parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();
     $('parentDashboardPage').hidden=true;$('parentQrPanel').hidden=true;
-    try{await window.atifFirebase.auth.signOut();showEntryRoute('home');parentStatus('لاگ آؤٹ ہو گیا۔ دوبارہ داخل ہونے کے لیے OTP تصدیق کریں۔')}
-    catch(error){console.error('Parent sign out:',error);parentStatus('لاگ آؤٹ مکمل نہیں ہو سکا۔ دوبارہ کوشش کریں۔')}
+    showEntryRoute('home');
+    parentStatus('لاگ آؤٹ ہو گیا۔ دوبارہ داخل ہونے کے لیے OTP تصدیق کریں۔');
   });
   showEntryRoute('home');
 }
