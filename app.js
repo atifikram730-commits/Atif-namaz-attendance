@@ -572,6 +572,8 @@ if(window.atifFirebase?.auth){
     if(linkedGoogle){
       updateTeacherAccount(user,'Google لاگ اِن کامیاب — مسجد کی اجازت چیک ہو رہی ہے…');
       teacherAuthStatus('Google لاگ اِن کامیاب۔ مسجد کی اجازت کی تصدیق ہو رہی ہے…');
+      // Explicitly complete teacher routing after redirect; do not leave the user on the entry chooser.
+      if(window.atifFirebase?.auth?.currentUser?.uid===user.uid)resolveTeacherMosque(user);
     }
   }).catch(error=>{
     console.error('Firebase redirect result:',error);
