@@ -140,9 +140,20 @@ function setTeacherAppAccess(allowed){
   document.body.classList.toggle('teacher-app-locked',!allowed);
 }
 function mountTeacherLogin(){
-  const panel=$('mosqueLoginDemo')?.closest('.panel');
+  const loginButton=$('mosqueLoginDemo');
+  const resumeButton=$('resumeTeacherSession');
+  const status=$('teacherAuthStatus');
+  const sourcePanel=loginButton?.closest('.panel');
   const host=$('teacherLoginPanelHost');
-  if(panel&&host&&!host.contains(panel))host.append(panel);
+  if(host&&sourcePanel&&!host.querySelector('.teacher-google-login-panel')){
+    const loginPanel=document.createElement('div');
+    loginPanel.className='panel form-grid teacher-google-login-panel';
+    const heading=document.createElement('h3');
+    heading.textContent='استاد کا محفوظ Google لاگ اِن';
+    loginPanel.append(heading);
+    [loginButton,resumeButton,status].forEach(element=>{if(element)loginPanel.append(element)});
+    host.append(loginPanel);
+  }
   const logout=$('signOutAccount'),accountBar=$('teacherAccountBar');
   if(logout&&accountBar&&!accountBar.contains(logout))accountBar.append(logout);
   setTeacherAppAccess(false);
