@@ -1,4 +1,4 @@
-const CACHE='atif-namaz-shell-v6-login-refresh';
+const CACHE='atif-namaz-shell-v7-approved-front-page';
 const ASSETS=['./','./index.html','./style.css','./app.js','./firebase-init.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install',event=>{
