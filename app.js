@@ -201,12 +201,32 @@ function showEntryRoute(route){
 }
 function mountSeparateEntryPaths(){
   const parentPanel=$('parentLoginDemo')?.closest('.panel');
-  const parentHost=$('parentLoginPanelHost');
-  if(parentPanel&&parentHost&&!parentHost.contains(parentPanel))parentHost.append(parentPanel);
+  const parentHost=$('parentLoginPanelHost'),dashboardHost=$('parentDashboardHost');
+  if(parentPanel&&parentHost&&!parentHost.contains(parentPanel)){
+    const loginPanel=document.createElement('div');loginPanel.className='panel form-grid parent-otp-panel';
+    const heading=parentPanel.querySelector('h3');if(heading)loginPanel.append(heading);
+    ['parentLoginPhone','parentLoginDemo','parent-recaptcha-container','parentOtpWrap','verifyParentOtp','activateParentSession','parentAuthStatus'].forEach(id=>{const el=$(id);if(el)loginPanel.append(el)});
+    parentHost.append(loginPanel);
+    if(dashboardHost){
+      const qr=$('parentQrPanel');if(qr)dashboardHost.append(qr);
+      const note=Array.from(parentPanel.querySelectorAll('p')).find(el=>el.textContent.includes('والدین صرف منسلک بچوں'));if(note)dashboardHost.append(note);
+      const heading2=Array.from(parentPanel.querySelectorAll('h3')).find(el=>el.textContent.includes('منسلک بچوں'));if(heading2)dashboardHost.append(heading2);
+      const preview=$('parentChildrenPreview');if(preview)dashboardHost.append(preview);
+      const messages=$('sendParentMessage')?.closest('.panel');if(messages)dashboardHost.append(messages);
+    }
+  }
   $('chooseTeacherPath')?.addEventListener('click',()=>showEntryRoute('teacher'));
   $('chooseParentPath')?.addEventListener('click',()=>showEntryRoute('parent'));
   $('backToEntryFromTeacher')?.addEventListener('click',()=>showEntryRoute('home'));
   $('backToEntryFromParent')?.addEventListener('click',()=>showEntryRoute('home'));
+  $('parentDashboardBack')?.addEventListener('click',()=>{if(parentSessionActive){$('parentDashboardPage').hidden=true;showEntryRoute('home')}});
+  $('parentDashboardLogout')?.addEventListener('click',async()=>{
+    if(!window.atifFirebase?.auth?.currentUser?.phoneNumber)return;
+    stopParentQrCamera();parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();
+    $('parentDashboardPage').hidden=true;$('parentQrPanel').hidden=true;
+    try{await window.atifFirebase.auth.signOut();showEntryRoute('home');parentStatus('لاگ آؤٹ ہو گیا۔ دوبارہ داخل ہونے کے لیے OTP تصدیق کریں۔')}
+    catch(error){console.error('Parent sign out:',error);parentStatus('لاگ آؤٹ مکمل نہیں ہو سکا۔ دوبارہ کوشش کریں۔')}
+  });
   showEntryRoute('home');
 }
 mountSeparateEntryPaths();
@@ -497,7 +517,7 @@ if(window.atifFirebase?.auth){
     updateTeacherAccount(null,'');
     $('createMosquePanel').hidden=true;
     $('resumeTeacherSession').hidden=true;$('signOutAccount').hidden=true;
-    parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;
+    parentSessionActive=false;parentLinkedChildren=[];stopParentQrCamera();renderParentChildren();$('parentQrPanel').hidden=true;$('activateParentSession').hidden=true;$('parentDashboardPage').hidden=true;
     if(user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com')){
       $('resumeTeacherSession').hidden=true;
       updateTeacherAccount(user,'مسجد کی اجازت کی تصدیق ہو رہی ہے…');
@@ -542,7 +562,7 @@ if(window.atifFirebase?.auth){
 }
 
 let parentConfirmation=null,parentRecaptcha=null,parentSessionActive=false,parentLinkedChildren=[];
-function parentStatus(message){$('parentAuthStatus').textContent=message}
+function parentStatus(message){$('parentAuthStatus').textContent=message;const dashboardStatus=$('parentDashboardStatus');if(dashboardStatus)dashboardStatus.textContent=message}
 function isCurrentParentSession(phone){
   return parentSessionActive&&!!phone&&window.atifFirebase?.auth?.currentUser?.phoneNumber===phone;
 }
@@ -650,6 +670,7 @@ $('activateParentSession').onclick=async()=>{
   if(normalizeIndianPhone($('parentLoginPhone').value)!==user.phoneNumber){parentStatus('لاگ اِن نمبر درج کردہ سرپرست نمبر سے مختلف ہے۔ دوبارہ OTP کریں۔');return}
   stopMosqueRecordSync();activeMosqueId=null;parentSessionActive=true;parentLinkedChildren=[];
   $('parentQrPanel').hidden=false;renderParentChildren();
+  $('parentLoginGate').hidden=true;$('entryChoice').hidden=true;$('parentDashboardPage').hidden=false;
   parentStatus('والدین کا محدود سیشن فعال ہے۔ محفوظ شدہ QR روابط کی دوبارہ تصدیق ہو رہی ہے۔');
   await restoreParentLinks(user.phoneNumber);
   if(!isCurrentParentSession(user.phoneNumber))return;
