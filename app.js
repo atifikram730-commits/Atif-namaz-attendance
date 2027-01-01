@@ -152,6 +152,26 @@ function updateTeacherAccount(user,status){
   $('teacherAccountEmail').textContent=user?.email||'Google اکاؤنٹ';
   $('teacherAccountStatus').textContent=status||'Google اکاؤنٹ لاگ اِن ہے';
 }
+function showEntryRoute(route){
+  const entry=$('entryChoice'),teacher=$('teacherLoginGate'),parent=$('parentLoginGate');
+  if(entry)entry.hidden=route!=='home';
+  if(teacher)teacher.hidden=route!=='teacher';
+  if(parent)parent.hidden=route!=='parent';
+  const shell=$('appShell');
+  if(shell)shell.hidden=true;
+  document.body.classList.toggle('teacher-app-locked',route!=='app');
+}
+function mountSeparateEntryPaths(){
+  const parentPanel=$('parentLoginDemo')?.closest('.panel');
+  const parentHost=$('parentLoginPanelHost');
+  if(parentPanel&&parentHost&&!parentHost.contains(parentPanel))parentHost.append(parentPanel);
+  $('chooseTeacherPath')?.addEventListener('click',()=>showEntryRoute('teacher'));
+  $('chooseParentPath')?.addEventListener('click',()=>showEntryRoute('parent'));
+  $('backToEntryFromTeacher')?.addEventListener('click',()=>showEntryRoute('home'));
+  $('backToEntryFromParent')?.addEventListener('click',()=>showEntryRoute('home'));
+  showEntryRoute('home');
+}
+mountSeparateEntryPaths();
 mountTeacherLogin();
 function teacherAuthStatus(message){
   $('teacherAuthStatus').textContent=message;
