@@ -219,7 +219,10 @@ function mountSeparateEntryPaths(){
   $('chooseParentPath')?.addEventListener('click',()=>showEntryRoute('parent'));
   $('backToEntryFromTeacher')?.addEventListener('click',()=>showEntryRoute('home'));
   $('backToEntryFromParent')?.addEventListener('click',()=>showEntryRoute('home'));
-  $('parentDashboardBack')?.addEventListener('click',()=>{if(parentSessionActive){$('parentDashboardPage').hidden=true;showEntryRoute('home')}});
+  $('parentDashboardBack')?.addEventListener('click',async()=>{
+    if(parentSessionActive){stopParentQrCamera();parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();$('parentQrPanel').hidden=true;try{await window.atifFirebase.auth.signOut()}catch(error){console.error('Parent back sign out:',error)}}
+    $('parentDashboardPage').hidden=true;showEntryRoute('home');
+  });
   $('parentDashboardLogout')?.addEventListener('click',async()=>{
     if(!window.atifFirebase?.auth?.currentUser?.phoneNumber)return;
     stopParentQrCamera();parentSessionActive=false;parentLinkedChildren=[];renderParentChildren();
