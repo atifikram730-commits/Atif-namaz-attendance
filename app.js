@@ -252,6 +252,8 @@ function mountSeparateEntryPaths(){
     parentStatus('لاگ آؤٹ ہو گیا۔ دوبارہ داخل ہونے کے لیے OTP تصدیق کریں۔');
   });
   showEntryRoute('home');
+  const splash=$('appSplash');
+  if(splash){window.setTimeout(()=>{splash.hidden=true;},1300)}
 }
 mountSeparateEntryPaths();
 mountTeacherLogin();
