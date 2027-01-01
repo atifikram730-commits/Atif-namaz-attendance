@@ -130,9 +130,9 @@ function renderParentPreview(){const el=$('parentChildrenPreview');el.innerHTML=
 // استاد کا بنیادی لاگ اِن Google Sign-In ہے؛ والدین کا فون OTP الگ برقرار ہے۔
 function setTeacherAppAccess(allowed){
   const gate=$('teacherLoginGate'),shell=$('appShell');
-  if(gate)gate.hidden=!!allowed;
   if(shell)shell.hidden=!allowed;
   if(allowed){
+    if(gate)gate.hidden=true;
     const entry=$('entryChoice'),parent=$('parentLoginGate');
     if(entry)entry.hidden=true;
     if(parent)parent.hidden=true;
