@@ -129,8 +129,9 @@ function renderMessages(){pruneExpiredMessages(true);const sel=$('messageStudent
 function renderParentPreview(){const el=$('parentChildrenPreview');el.innerHTML='';if(!db.students.length){el.innerHTML='<div class="muted">بچے شامل کرنے کے بعد یہاں منسلک بچوں کی رپورٹ کا نمونہ دکھے گا۔</div>';return}db.students.forEach(s=>{const d=document.createElement('div');d.className='student-item';d.innerHTML=`<strong>${esc(s.name)}</strong><span class="muted">الگ رپورٹ</span>`;el.append(d)})}
 // استاد کا بنیادی لاگ اِن Google Sign-In ہے؛ والدین کا فون OTP الگ برقرار ہے۔
 function setTeacherAppAccess(allowed){
-  const gate=$('teacherLoginGate'),shell=$('appShell');
+  const gate=$('teacherLoginGate'),shell=$('appShell'),profile=$('teacherProfilePage');
   if(shell)shell.hidden=!allowed;
+  if(profile)profile.hidden=true;
   if(allowed){
     if(gate)gate.hidden=true;
     const entry=$('entryChoice'),parent=$('parentLoginGate');
@@ -154,9 +155,30 @@ function mountTeacherLogin(){
     [loginButton,resumeButton,status].forEach(element=>{if(element)loginPanel.append(element)});
     host.append(loginPanel);
   }
-  const logout=$('signOutAccount'),accountBar=$('teacherAccountBar');
-  if(logout&&accountBar&&!accountBar.contains(logout))accountBar.append(logout);
   setTeacherAppAccess(false);
+}
+function mountTeacherProfile(){
+  const open=$('teacherProfileOpen'),back=$('teacherProfileBack'),settings=$('teacherProfileSettings');
+  open?.addEventListener('click',()=>{
+    const user=window.atifFirebase?.auth?.currentUser;
+    const isGoogle=!!user?.emailVerified&&user.providerData?.some(provider=>provider.providerId==='google.com');
+    if(!isGoogle||!activeMosqueId)return;
+    $('teacherProfileName').textContent=user.displayName||'استاد';
+    $('teacherProfileEmail').textContent=user.email||'Google اکاؤنٹ';
+    $('teacherProfileStatus').textContent='تصدیق شدہ استاد اکاؤنٹ';
+    $('appShell').hidden=true;
+    $('teacherProfilePage').hidden=false;
+    document.body.classList.remove('teacher-app-locked');
+  });
+  back?.addEventListener('click',()=>{
+    $('teacherProfilePage').hidden=true;
+    $('appShell').hidden=false;
+  });
+  settings?.addEventListener('click',()=>{
+    $('teacherProfilePage').hidden=true;
+    $('appShell').hidden=false;
+    show('settings');
+  });
 }
 function updateTeacherAccount(user,status){
   const bar=$('teacherAccountBar');
@@ -189,6 +211,7 @@ function mountSeparateEntryPaths(){
 }
 mountSeparateEntryPaths();
 mountTeacherLogin();
+mountTeacherProfile();
 function teacherAuthStatus(message){
   $('teacherAuthStatus').textContent=message;
   const status=$('teacherAuthStatus');
