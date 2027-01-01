@@ -58,13 +58,13 @@ dialog{border:0;border-radius:17px;max-width:390px;width:calc(100% - 28px);paddi
 .topbar{flex-wrap:wrap}
 @media(max-width:520px){.teacher-account-bar{width:100%;order:4}.account-identity{flex:1}.topbar .demo-tag{display:none}}
 
-/* Separate front-door choices: teacher and parent paths remain distinct */
-.entry-choice{max-width:620px;margin:28px auto 36px;padding:24px;background:#fff;border:1px solid var(--line);border-radius:26px;box-shadow:0 12px 36px #102b4612;display:grid;gap:14px}
-.entry-brand{background:linear-gradient(135deg,#075b48,#0d8065);color:#fff;padding:20px;border-radius:20px;text-align:center}
-.entry-brand h2{font-size:24px}.entry-brand p{font-size:13px;color:#e0f5ee}
-.entry-option{display:grid;gap:4px;text-align:right;padding:17px 18px;border:1px solid var(--line);border-radius:15px;background:#f7fbf9;color:var(--green);font-family:inherit}
-.entry-option strong{font-size:19px}.entry-option span{font-size:12px;color:var(--muted)}
-.teacher-option{border-right:5px solid var(--green)}.parent-option{border-right:5px solid var(--navy)}
+/* Approved front page: information notices followed by the two separate entry choices */
+.entry-choice{max-width:620px;margin:18px auto 36px;padding:0 0 24px;background:transparent;border:0;border-radius:0;box-shadow:none;display:grid;gap:10px}
+.entry-brand{background:transparent;color:var(--ink);padding:12px 8px 0;border-radius:0;text-align:right}
+.entry-brand h2{font-size:29px;color:var(--ink)}.entry-brand p{font-size:18px;color:var(--ink)}
+.entry-option{display:block;width:100%;text-align:right;padding:8px 14px;border:1px solid #777;border-radius:2px;background:transparent;color:#111;font-family:inherit}
+.entry-option strong{font-size:21px;font-weight:600}.entry-option span{display:none}
+.teacher-option,.parent-option{border-right:1px solid #777}
 .entry-back{display:block;margin:0 0 14px auto;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:#f2f7f5;color:var(--green);font-family:inherit}
 .parent-login-gate #parentLoginPanelHost>.panel{margin-top:12px}
 #entryChoice[hidden],#parentLoginGate[hidden],#teacherLoginGate[hidden]{display:none!important}
@@ -74,3 +74,10 @@ dialog{border:0;border-radius:17px;max-width:390px;width:calc(100% - 28px);paddi
 #parentDashboardHost{display:grid;gap:12px}
 #parentDashboardHost>.panel{margin:0}
 #parentDashboardLogout{width:100%;margin:10px 0 0}
+
+
+/* Brief launch screen using the approved app icon; then reveal the existing entry/login flow. */
+.app-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#075b48;color:#fff;text-align:center;padding:24px}
+.app-splash[hidden]{display:none!important}
+.app-splash img{width:min(56vw,220px);height:min(56vw,220px);object-fit:contain;border-radius:28px}
+.app-splash h1{font-size:30px;margin:0;color:#fff}
