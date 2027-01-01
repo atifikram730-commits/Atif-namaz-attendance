@@ -68,3 +68,9 @@ dialog{border:0;border-radius:17px;max-width:390px;width:calc(100% - 28px);paddi
 .entry-back{display:block;margin:0 0 14px auto;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:#f2f7f5;color:var(--green);font-family:inherit}
 .parent-login-gate #parentLoginPanelHost>.panel{margin-top:12px}
 #entryChoice[hidden],#parentLoginGate[hidden],#teacherLoginGate[hidden]{display:none!important}
+
+/* Parent access is split into login and child dashboard screens */
+.parent-dashboard-page{max-width:760px}
+#parentDashboardHost{display:grid;gap:12px}
+#parentDashboardHost>.panel{margin:0}
+#parentDashboardLogout{width:100%;margin:10px 0 0}
